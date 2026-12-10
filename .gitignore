@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+data/
+logs/
+*.log
+*.tmp
+*.local.json
+henu-seat-credentials.json
+henu-seat-storage*.json

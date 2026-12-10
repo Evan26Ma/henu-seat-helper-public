@@ -1,0 +1,22 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HenuSeatTurbo", "src\HenuSeatTurbo\HenuSeatTurbo.csproj", "{EE30B521-6606-4EA3-99EA-13AAA01DC141}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HenuSeatTurbo.Tests", "tests\HenuSeatTurbo.Tests\HenuSeatTurbo.Tests.csproj", "{B3001EC7-AA40-43A6-A44C-DCBB94155E24}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{EE30B521-6606-4EA3-99EA-13AAA01DC141}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EE30B521-6606-4EA3-99EA-13AAA01DC141}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EE30B521-6606-4EA3-99EA-13AAA01DC141}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EE30B521-6606-4EA3-99EA-13AAA01DC141}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B3001EC7-AA40-43A6-A44C-DCBB94155E24}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B3001EC7-AA40-43A6-A44C-DCBB94155E24}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B3001EC7-AA40-43A6-A44C-DCBB94155E24}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B3001EC7-AA40-43A6-A44C-DCBB94155E24}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

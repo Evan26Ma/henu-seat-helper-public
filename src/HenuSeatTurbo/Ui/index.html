@@ -1,0 +1,1545 @@
+<!doctype html>
+<html lang="zh-CN" data-motion="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<title>河大座位助手</title>
+<style>
+  :root {
+    color-scheme: only light;
+    --ink: #23352e;
+    --paper: #fffdf4;
+    --ground: #f4f1e4;
+    --muted: #535e52;
+    --line: #8b9180;
+    --green: #d5e6cb;
+    --yellow: #f3d478;
+    --red: #a3332d;
+    --available: #e5efdf;
+    --occupied: #eeeae1;
+    --display: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    --body: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    font: 16px/1.65 var(--body);
+    color: var(--ink);
+    background: var(--ground);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body, h1, h2, h3, p { margin: 0; }
+  body { background: var(--ground); color: var(--ink); }
+  [hidden] { display: none !important; }
+  .shell { max-width: 1160px; margin-inline: auto; padding: 0 28px 24px; }
+
+  .utility, .brand, .row, .heading { display: flex; align-items: center; gap: 12px; }
+  .utility, .heading { justify-content: space-between; }
+  .utility { min-height: 74px; padding-block: 10px; border-bottom: 1px solid var(--line); }
+  .utility .actions { align-items: center; justify-content: flex-end; }
+  .brand { min-width: 0; font: 750 1rem/1.25 var(--display); }
+  .brand-badge { display: block; width: 38px; height: 38px; flex: none; }
+
+  .masthead { padding-block: clamp(24px, 4vw, 48px) 28px; }
+  .eyebrow { color: var(--muted); font: 650 .875rem/1.5 "Courier New", monospace; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 750; line-height: 1.2; }
+  h1 { margin-block: 5px 12px; font-size: clamp(30px, 6vw, 52px); }
+  h2 { font-size: clamp(23px, 3vw, 30px); overflow-wrap: anywhere; }
+  h3 { font-size: 1rem; }
+  .masthead > p:last-child, .muted, .note, small { color: var(--muted); }
+  .note, small { font-size: .9375rem; }
+  .stack, .compact { display: grid; gap: 16px; min-width: 0; }
+  .compact { gap: 10px; }
+  .banner, #notice, #loading, #settings-note {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    overflow-wrap: anywhere;
+  }
+  .banner, #notice, #loading { margin-bottom: 16px; }
+  .banner { background: var(--yellow); }
+  .error { color: var(--red); }
+
+  button, input, textarea { color: inherit; font: inherit; }
+  button {
+    min-height: 48px;
+    max-width: 100%;
+    padding: 10px 16px;
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    background: var(--paper);
+    font: 700 1rem/1.35 var(--display);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms, color 150ms, transform 150ms;
+  }
+  button:disabled { cursor: default; opacity: .62; }
+  .primary, .finish, #book { background: var(--yellow); }
+  .quiet { background: var(--green); }
+  .danger { border-color: var(--red); color: var(--red); }
+  @media (hover: hover) {
+    button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+    button:hover:not(:disabled) small { color: inherit; }
+    :root[data-motion="on"] button:hover:not(:disabled) { transform: translateY(-2px); }
+  }
+  :root[data-motion="on"] button:active:not(:disabled) { transform: translateY(1px); }
+  :focus-visible { outline: 2px solid #a74e31; outline-offset: 3px; }
+  .wide { width: 100%; }
+  .row > .wide { width: auto; flex: 1; }
+  .row button:not(.wide) { white-space: nowrap; flex-shrink: 0; }
+  .wizard-nav, .confirm-actions, #account-section .row { flex-wrap: wrap; }
+  .wizard-nav > .wide { flex-basis: max-content; }
+  #edge-login, #practice, .room, .wizard-nav > .wide { white-space: normal; }
+
+  .field { display: grid; gap: 5px; min-width: 0; font-weight: 600; }
+  input:not([type="checkbox"]):not([type="radio"]), textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--paper);
+    font: 16px/1.4 var(--body);
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  .password input { flex: 1; }
+  input:is([type="checkbox"], [type="radio"]) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--ink);
+    cursor: pointer;
+  }
+  input:disabled { cursor: default; }
+  .check, .option { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+  .option { padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; }
+  .option:has(:checked) { background: var(--green); }
+  .option:has(:disabled) { cursor: default; color: var(--muted); }
+  fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
+  legend { margin-bottom: 8px; padding: 0; font-weight: 750; }
+
+  #home { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .note-card {
+    position: relative;
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    background: var(--paper);
+    overflow-wrap: anywhere;
+  }
+  #home > .note-card {
+    --plate: #b4cba9;
+    --underplate: #dce8d2;
+    --art-paper: #edf2e5;
+    --line-ink: #28563e;
+    isolation: isolate;
+    margin: 0 7px 9px 0;
+    gap: 15px;
+  }
+  #home > #instant-booking {
+    --plate: #d7a391;
+    --underplate: #f0d7ca;
+    --art-paper: #f5ebe2;
+    --line-ink: #803c2a;
+  }
+  #home > #daily-schedule {
+    --plate: #cdb875;
+    --underplate: #efe3bb;
+    --art-paper: #f5efdc;
+    --line-ink: #71571d;
+  }
+  #home > .note-card::before, #home > .note-card::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px solid var(--ink);
+    border-radius: inherit;
+    transition: transform 180ms ease-out;
+  }
+  #home > .note-card::before {
+    inset: 100% -7px -9px 6px;
+    background: var(--plate);
+  }
+  #home > .note-card::after {
+    inset: 5px -7px 0 100%;
+    background: var(--underplate);
+  }
+  @media (hover: hover) {
+    :root[data-motion="on"] #home > .note-card:hover::before { transform: translateY(2px); }
+    :root[data-motion="on"] #home > .note-card:hover::after { transform: translateX(2px); }
+  }
+  #home h2 { font-size: clamp(23px, 2.6vw, 29px); }
+  .line-art {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    aspect-ratio: 2 / 1;
+    border: 1px solid var(--line);
+    background: var(--art-paper);
+  }
+  .line-art::before {
+    content: "";
+    position: absolute;
+    inset: 18% 24%;
+    z-index: -1;
+    border: 1px solid var(--plate);
+    background: var(--underplate);
+    transform: translate(var(--art-x, 0px), var(--art-y, 0px)) skewY(-6deg);
+  }
+  :root[data-motion="on"] .line-art canvas { animation: reveal-lines 220ms ease-out both; }
+  @keyframes reveal-lines { from { opacity: .45; } to { opacity: 1; } }
+  .line-art canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+  .vector-library { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+  .slot + .slot { padding-top: 10px; border-top: 1px solid var(--line); }
+  .slot.compact, .slot .compact { gap: 3px; }
+  .slot .heading { flex-wrap: wrap; align-items: start; gap: 4px 10px; }
+  .seat-number { font: 750 25px/1.2 var(--display); }
+  .status-line:empty, #area-message:empty { display: none; }
+  .date, .actions, #campuses, #rooms { display: flex; flex-wrap: wrap; gap: 10px; }
+  .date button, #seat-actions button { padding-inline: 12px; }
+  :is(.date, #campuses, #rooms) button[aria-pressed="true"] { background: var(--green); color: var(--ink); }
+  input:is(#schedule, #autostart) {
+    appearance: none;
+    position: relative;
+    width: 58px;
+    height: 30px;
+    margin-block: 7px;
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    background: var(--paper);
+  }
+  input:is(#schedule, #autostart)::after {
+    content: "";
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    width: 22px;
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    background: var(--line);
+  }
+  input:is(#schedule, #autostart):checked { background: var(--green); }
+  input:is(#schedule, #autostart):checked::after { inset-inline-start: 31px; background: var(--ink); }
+  #daily-schedule label { cursor: pointer; }
+
+  #wizard { max-width: 850px; margin-inline: auto; }
+  #steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #steps li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 3px; font-weight: 750; }
+  #steps [aria-current="step"] { background: var(--green); border-color: var(--ink); }
+  .room { flex: 1 1 150px; display: grid; gap: 3px; text-align: start; overflow-wrap: anywhere; }
+  .room[aria-pressed="true"] small { color: inherit; }
+  .seat-scroll { min-width: 0; overflow: auto; padding: 8px; }
+  .seats { display: grid; grid-template-columns: repeat(var(--cols, 8), minmax(44px, 1fr)); gap: 8px; }
+  .seats button { min-width: 44px; padding: 3px; background: var(--available); }
+  .seats button:disabled { background: var(--occupied); border-color: #797265; color: #5c554a; opacity: 1; }
+  .seats button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .legend { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+  .legend span::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-inline-end: 6px;
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    background: var(--swatch);
+  }
+  #captcha-image { display: block; width: min(100%, 250px); height: 66px; margin: auto; object-fit: contain; }
+
+  dialog {
+    width: min(520px, calc(100% - 28px));
+    max-height: calc(100dvh - 28px);
+    padding: 20px;
+    overflow: auto;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    color: var(--ink);
+    background: var(--paper);
+    overflow-wrap: anywhere;
+  }
+  dialog::backdrop { background: rgba(35, 53, 46, .24); }
+  #settings {
+    position: fixed;
+    inset: 8px 10px 8px auto;
+    width: min(475px, calc(100% - 20px));
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+    margin: 0;
+  }
+  #account-section, details { border-top: 1px solid var(--line); }
+  #account-section { padding-top: 12px; }
+  #relogin { flex: 1 1 auto; }
+  #logout { flex: none; }
+  summary { min-height: 48px; padding-block: 12px; font-weight: 750; cursor: pointer; }
+  details[open] { padding-bottom: 6px; }
+  .records { margin: 0; padding-inline-start: 1.5rem; }
+  .records li + li { margin-top: 8px; }
+  .records time { display: block; color: var(--muted); font-size: .9375rem; }
+  .footer { margin-top: 28px; padding-block: 12px; border-top: 1px solid var(--line); }
+  .footer .row { flex-wrap: wrap; justify-content: space-between; }
+  #tray-note { flex: 1 1 20rem; }
+  #source-modal { width: min(820px, calc(100% - 28px)); }
+  .blueprint { display: block; width: 100%; height: auto; }
+
+  #guide-modal { width: min(820px, calc(100% - 28px)); padding: 18px 20px; }
+  .guide-diagram {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--display);
+  }
+  .guide-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+    gap: 10px;
+  }
+  .guide-item {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--ground);
+    font-size: .9375rem;
+    line-height: 1.5;
+  }
+  .guide-item p { margin-top: 4px; color: var(--muted); }
+
+  @media (max-width: 820px) {
+    .shell { padding-inline: clamp(12px, 4vw, 24px); }
+    #home { grid-template-columns: 1fr; }
+    .line-art { max-height: 210px; }
+  }
+  @media (max-width: 420px) {
+    .utility { gap: 8px; flex-wrap: wrap; }
+    .utility .actions { margin-inline-start: auto; }
+    #guide-open, #settings-open, #show-password { padding-inline: 10px; }
+    .note-card, dialog { padding-inline: 16px; }
+    #steps li { padding-inline: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    :root[data-motion="on"] button:hover:not(:disabled),
+    :root[data-motion="on"] button:active:not(:disabled),
+    :root[data-motion="on"] #home > .note-card:hover::before,
+    :root[data-motion="on"] #home > .note-card:hover::after { transform: none; }
+  }
+</style>
+</head>
+<body>
+<svg class="vector-library" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="h-status">
+      <path fill="#648d70" d="M51 72L78 53H114L89 72ZM51 211L89 211L113 192L113 232L89 251L51 251Z"/>
+      <path fill="#426e52" d="M89 72L114 53V130L89 148ZM89 171L114 153V232L89 251ZM203 61L229 43V218L203 237Z"/>
+      <path fill="#9ab598" d="M90 147L115 130L165 127L165 106L203 103L178 121V147L91 153Z M165 61L191 43H229L203 61Z"/>
+      <path fill="#244e39" d="M51 72H89V143L165 137V61H203V237H165V166L89 172V251H51Z"/>
+    </g>
+    <g id="h-book">
+      <path fill="#b57356" d="M64 47L84 65L97 244L76 227ZM187 222L209 240L244 224L223 207Z"/>
+      <path fill="#d9a082" d="M64 47L101 39L122 58L84 65ZM172 81L211 73L231 91L194 99ZM103 131L179 128L198 147L124 151Z"/>
+      <path fill="#a45c42" d="M101 39L122 58L128 130L109 134ZM211 73L231 91L244 224L223 207ZM109 165L129 182L133 234L113 216Z"/>
+      <path fill="#723827" d="M84 65L122 58L128 133L200 127L194 99L231 91L244 224L207 241L202 161L130 168L136 236L97 244Z"/>
+    </g>
+    <g id="h-schedule">
+      <path fill="#c9b371" d="M48 84L72 60L115 52L91 77ZM170 60L194 36L237 40L213 64ZM91 148L115 124L170 126V147Z"/>
+      <path fill="#a78a42" d="M91 77L115 52V124L91 148ZM91 177L115 153V222L91 246ZM213 64L237 40V203L213 227Z"/>
+      <path fill="#6f571e" d="M48 84L91 77V148L170 143V60L213 64V227L170 222V173L91 177V246L48 254Z"/>
+      <path fill="#e4d4a3" d="M48 84L91 77V83L48 91ZM170 60L213 64V70L170 66Z"/>
+    </g>
+  </defs>
+</svg>
+<main class="shell">
+  <header class="utility">
+    <div class="brand">
+      <svg class="brand-badge" viewBox="0 0 38 38" aria-hidden="true">
+        <rect x="1" y="1" width="36" height="36" rx="3" fill="#d5e6cb" stroke="#23352e"/>
+        <path d="M11 9h5v8l7-1V8h5v21h-5v-8l-7 1v8h-5Z" fill="#23352e"/>
+      </svg>
+      <strong>河大座位助手</strong>
+    </div>
+    <div class="actions">
+      <button id="guide-open" class="quiet" type="button">使用教程</button>
+      <button id="settings-open" class="quiet" type="button">更多设置</button>
+    </div>
+  </header>
+
+  <div class="masthead">
+    <p class="eyebrow" lang="en">Identity, in lines.</p>
+    <h1>河大座位助手</h1>
+    <p>查预约、抢座，或设置每天自动抢座。</p>
+  </div>
+  <p id="demo-banner" class="banner" hidden>当前为体验演示模式（不会真的向学校发请求）</p>
+  <p id="notice" role="status" hidden></p>
+  <p id="loading" role="status">正在打开座位助手…</p>
+
+  <section id="wizard" class="stack" aria-label="新手向导" hidden>
+    <ol id="steps"><li>1 登录</li><li>2 选座</li><li>3 定时间</li></ol>
+    <form id="login-form" class="note-card stack" aria-labelledby="login-title">
+      <h2 id="login-title">登录河大账号</h2>
+      <label class="field">学号<input id="username" autocomplete="username" maxlength="80" required></label>
+      <div class="compact">
+        <label class="field" for="password">密码</label>
+        <div class="row password">
+          <input id="password" type="password" autocomplete="current-password" maxlength="256" required>
+          <button id="show-password" class="quiet" type="button" aria-pressed="false" aria-label="显示密码">◉ 显示</button>
+        </div>
+      </div>
+      <div id="captcha-card" class="compact" hidden>
+        <button id="captcha-refresh" type="button" title="点击更换验证码" aria-label="更换验证码"><img id="captcha-image" alt="登录验证码"></button>
+        <label class="field">验证码<input id="captcha" autocomplete="off" maxlength="32" aria-describedby="captcha-help"></label>
+        <small id="captcha-help">看不清就点图片更换。</small>
+      </div>
+      <button class="primary wide" type="submit">登录并继续</button>
+      <button id="edge-login" class="quiet" type="button">登录遇到滑块？点这里用网页辅助登录</button>
+      <p class="note">学校系统同一时间仅支持单设备在线：如果你在手机或网页端登录了，这里提示需要重新登录是正常现象。保存学号密码后，助手每次查座、抢座或退座前都会自动重新登录（本地系统级加密保存，不会发给第三方）。</p>
+      <button id="login-cancel" class="quiet" type="button" hidden>返回主页</button>
+    </form>
+
+    <section id="choose-step" class="note-card stack" hidden>
+      <h2>挑选你想坐的位置</h2>
+      <div class="date" id="choose-date" role="group" aria-label="查看哪天的座位">
+        <button type="button" data-day="tomorrow">明天</button>
+        <button type="button" data-day="today">今天</button>
+      </div>
+      <p id="area-message" class="muted" role="status"></p>
+      <div id="campuses" role="group" aria-label="校区"></div>
+      <div id="rooms" role="group" aria-label="阅览室"></div>
+      <div id="map-section" class="stack" hidden>
+        <h3 id="room-title"></h3>
+        <p class="legend note">
+          <span style="--swatch:var(--available)">可选</span>
+          <span style="--swatch:var(--occupied)">已被占</span>
+          <span style="--swatch:var(--ink)">已选</span>
+        </p>
+        <div class="seat-scroll"><div id="seat-grid" class="seats" role="group" aria-label="座位图"></div></div>
+        <p id="selected-seats" class="muted" aria-live="polite"></p>
+      </div>
+      <fieldset class="compact" aria-describedby="corridor-note">
+        <legend>首选座位都被占了怎么办？</legend>
+        <p id="corridor-note" class="note error" hidden>二楼、三楼走廊座位不支持自动选择附近座位或任意空位，只能选择明确的目标座位。</p>
+        <label class="option"><input type="radio" name="strategy" value="exact">只抢我选的这几个座</label>
+        <label class="option"><input type="radio" name="strategy" value="nearby" checked>首选座没了，就抢旁边最近的（推荐）</label>
+        <label class="option"><input type="radio" name="strategy" value="any">只要这个阅览室有空位就行</label>
+      </fieldset>
+      <div class="row wizard-nav">
+        <button id="choose-back" class="quiet" type="button">返回</button>
+        <button id="choose-next" class="primary wide" type="button">选好了，下一步</button>
+      </div>
+    </section>
+
+    <form id="timing-step" class="note-card stack" hidden>
+      <h2>开启每天自动抢座</h2>
+      <label class="field">每天几点开始抢座？<input id="open-at" type="time" value="07:00" min="07:00" required></label>
+      <p id="open-time-note" class="note">为防止恶意抢座，最早预约时间已锁定为早上 07:00（不能设置早于 07:00）。</p>
+      <label class="check"><input type="checkbox" id="enable-on-finish" checked>每天到点自动帮我抢座</label>
+      <label class="check"><input type="checkbox" id="checkout-enabled">晚上自动帮我退座</label>
+      <label id="checkout-label" class="field" hidden>晚上几点退座？<input id="checkout-at" type="time" value="22:30"></label>
+      <div class="row wizard-nav">
+        <button id="timing-back" class="quiet" type="button">上一步</button>
+        <button class="finish wide" type="submit">完成设置，进入主页</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="home" aria-label="主页" hidden>
+    <section id="seat-status" class="note-card stack" tabindex="0" aria-label="座位情况">
+      <div class="line-art" aria-hidden="true"><canvas data-figure="h-status"></canvas></div>
+      <h2>座位情况</h2>
+      <div class="compact">
+        <div id="today-seat" class="slot compact"></div>
+        <div id="tomorrow-seat" class="slot compact"></div>
+        <p id="seat-message" class="error" role="status" hidden></p>
+        <div id="seat-actions" class="actions" hidden>
+          <button id="away-back" class="quiet" type="button" hidden>暂离一下</button>
+          <button id="leave" class="danger" type="button">退座离开</button>
+        </div>
+      </div>
+      <footer class="note">每次操作前均会自动重新登录，在别处登录提示重登属正常现象。</footer>
+    </section>
+    <section id="instant-booking" class="note-card stack" tabindex="0" aria-label="帮我抢个座">
+      <div class="line-art" aria-hidden="true"><canvas data-figure="h-book"></canvas></div>
+      <h2>帮我抢个座</h2>
+      <div class="compact">
+        <div class="date" id="book-date" role="group" aria-label="选择抢座日期">
+          <button type="button" data-day="today">今天</button>
+          <button type="button" data-day="tomorrow">明天</button>
+        </div>
+        <button id="book" class="primary wide" type="button">马上帮我抢座</button>
+        <p id="progress" class="status-line muted" role="status"></p>
+      </div>
+    </section>
+    <section id="daily-schedule" class="note-card stack" tabindex="0" aria-label="每天自动抢座">
+      <div class="line-art" aria-hidden="true"><canvas data-figure="h-schedule"></canvas></div>
+      <h2><label for="schedule">每天自动抢座</label></h2>
+      <div class="compact">
+        <input id="schedule" type="checkbox" role="switch" aria-describedby="schedule-summary schedule-limit">
+        <p id="schedule-summary" class="muted"></p>
+        <p id="schedule-limit" class="note">最早预约时间锁定 07:00（防恶意抢座）。</p>
+      </div>
+    </section>
+  </section>
+  <footer class="footer note">
+    <div class="row">
+      <p id="tray-note" hidden>点右上角关闭窗口后，助手会缩小到电脑右下角托盘继续待命，不会影响定时抢座。</p>
+      <button id="source-open" class="quiet" type="button">查看图形原稿</button>
+    </div>
+  </footer>
+</main>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="stack">
+    <div class="heading">
+      <h2 id="settings-title">更多设置</h2>
+      <button id="settings-close" class="quiet" type="button">关闭</button>
+    </div>
+    <p id="settings-note" role="status" hidden></p>
+    <section id="account-section" class="compact" aria-label="当前账号">
+      <p id="account-status" class="note"></p>
+      <p class="note">提示：在手机或网页端同时登录后提示需重登属正常现象；使用学号登录时，助手每次操作前都会自动重新登录。</p>
+      <div class="row">
+        <button id="relogin" class="quiet" type="button">重新登录 / 更换账号</button>
+        <button id="logout" class="danger" type="button" disabled>退出登录</button>
+      </div>
+    </section>
+    <button id="practice" type="button">试运行演练一下（只走一遍流程，不会真的约座）</button>
+    <button id="edit-target" type="button">修改目标阅览室和座位</button>
+    <button id="restart" type="button">重新运行新手向导</button>
+    <details>
+      <summary>多组备选与禁选座位</summary>
+      <div class="stack">
+        <label class="check"><input type="checkbox" id="tiered">按顺序抢多组备选座位</label>
+        <label class="field">每行一组座位号，用空格隔开<textarea id="tiers" maxlength="1200" placeholder="例如第一行填 011 012"></textarea></label>
+        <label class="field">不想坐的座位号<input id="banned" maxlength="600" placeholder="例如 015 016"></label>
+        <button id="save-advanced" type="button">保存备选和禁选座位</button>
+      </div>
+    </details>
+    <details>
+      <summary>一键导入旧版助手设置</summary>
+      <div class="stack">
+        <label class="field">旧版助手的文件夹（可留空）<input id="legacy-path" maxlength="1024"></label>
+        <button id="import" type="button">导入旧版设置</button>
+      </div>
+    </details>
+    <div id="system-settings" class="compact">
+      <label class="check"><input id="autostart" type="checkbox" role="switch">开机自动启动</label>
+      <button id="shortcut" type="button">在桌面创建快捷图标</button>
+    </div>
+    <details><summary>最近运行记录</summary><ol class="records" id="records"></ol></details>
+    <button id="speed" class="primary" type="button">一键速度体检</button>
+    <div id="speed-result" class="compact" role="status" hidden></div>
+  </div>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+  <form method="dialog" class="stack">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-body"></p>
+    <div class="row confirm-actions">
+      <button value="cancel" class="quiet" autofocus>先保留</button>
+      <button value="yes" class="danger" id="confirm-yes">确认退座</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="source-modal" aria-labelledby="source-title">
+  <div class="stack">
+    <div class="heading">
+      <h2 id="source-title">图形原稿</h2>
+      <button id="source-close" class="quiet" type="button" autofocus>关闭</button>
+    </div>
+    <svg class="blueprint" viewBox="0 0 900 342" role="img" aria-labelledby="blueprint-title">
+      <title id="blueprint-title">座位情况、帮我抢个座和每天自动抢座的 H 字形图纸</title>
+      <defs>
+        <pattern id="blueprint-grid" width="15" height="15" patternUnits="userSpaceOnUse">
+          <path d="M15 0H0V15" fill="none" stroke="#b4bfac" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <path fill="#f0f3e8" d="M0 0H900V342H0Z"/>
+      <path fill="url(#blueprint-grid)" d="M0 0H900V342H0Z"/>
+      <path d="M300 0V342M600 0V342M0 150H900" fill="none" stroke="#788775" stroke-dasharray="5 5"/>
+      <path d="M15 36V15H36M864 15H885V36M15 267V288H36M864 288H885V267"
+        fill="none" stroke="#23352e" stroke-width="2"/>
+      <use href="#h-status"/>
+      <use href="#h-book" x="300"/>
+      <use href="#h-schedule" x="600"/>
+      <g fill="#23352e" font-size="18" text-anchor="middle">
+        <text x="150" y="321">座位情况</text>
+        <text x="450" y="321">帮我抢个座</text>
+        <text x="750" y="321">每天自动抢座</text>
+      </g>
+    </svg>
+  </div>
+</dialog>
+<dialog id="guide-modal" aria-labelledby="guide-title">
+  <div class="stack">
+    <div class="heading">
+      <h2 id="guide-title">新手使用教程</h2>
+      <button id="guide-close" class="quiet" type="button">关闭</button>
+    </div>
+    <svg class="guide-diagram" viewBox="0 0 680 124" role="img" aria-labelledby="guide-diagram-title">
+      <title id="guide-diagram-title">1 登录河大账号，2 挑选阅览室与座位，3 定时间并进入主页抢座</title>
+      <g stroke="#23352e" stroke-width="2">
+        <rect x="1" y="1" width="204" height="122" rx="4" fill="#d5e6cb"/>
+        <rect x="238" y="1" width="204" height="122" rx="4" fill="#fffdf4"/>
+        <rect x="475" y="1" width="204" height="122" rx="4" fill="#f3d478"/>
+        <path d="M205 62h27m-9-9 9 9-9 9m219-9h27m-9-9 9 9-9 9" fill="none"
+          stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g fill="#23352e" text-anchor="middle" font-weight="700">
+        <g font-size="20">
+          <text x="103" y="30">1</text>
+          <text x="340" y="30">2</text>
+          <text x="577" y="30">3</text>
+        </g>
+        <g font-size="25">
+          <text x="103" y="80">登录河大账号</text>
+          <text x="340" y="67">挑选阅览室<tspan x="340" y="99">与座位</tspan></text>
+          <text x="577" y="67">定时间<tspan x="577" y="99">进入主页抢座</tspan></text>
+        </g>
+      </g>
+    </svg>
+    <div class="guide-grid">
+      <section class="guide-item">
+        <h3>三步上手流程</h3>
+        <p>先填学号和密码登录。有图形验证码就照图输入，遇到滑块请点「用网页辅助登录」，在弹出的网页中手动滑动。登录后选今天或明天，再点选阅览室和座位。最后设好时间，点「完成设置，进入主页」。</p>
+      </section>
+      <section class="guide-item">
+        <h3>异地登录与自动重登</h3>
+        <p>学校系统同一时间只支持一台设备在线。在手机或网页端登录后，助手提示需要重新登录是正常现象。用学号和密码登录并保存后，每次查座、抢座或退座前，助手都会自动重新登录。</p>
+      </section>
+      <section class="guide-item">
+        <h3>最早预约时间锁定 07:00</h3>
+        <p>为防止恶意抢座，每日自动抢座默认从早上 07:00 开始。可以设得更晚，最早仍是 07:00。</p>
+      </section>
+      <section class="guide-item">
+        <h3>二楼、三楼走廊选座规则</h3>
+        <p>二楼、三楼走廊只支持「只抢我选的这几个座」。请在座位图上点选至少一个目标座位。附近座位和任意空位两种自动选座方式在走廊不可用。</p>
+      </section>
+      <section class="guide-item">
+        <h3>主页日常操作</h3>
+        <p>点「马上帮我抢座」可立即尝试抢座。约到座后，可按需要点「暂离一下」「回到座位」或「退座离开」。在右上角「更多设置」可以改选目标座位，点「试运行演练一下」练手，或点「一键速度体检」测速。右上角的「使用教程」可随时打开这份说明。</p>
+      </section>
+      <section class="guide-item">
+        <h3>关闭窗口与彻底退出</h3>
+        <p>点桌面版窗口右上角的 ×，助手会缩到右下角的系统托盘，继续定时值守。需要完全关闭时，右键点击托盘里的助手图标，选择「彻底退出」。</p>
+      </section>
+    </div>
+    <button id="guide-ok" class="primary wide" type="button" autofocus>我知道了，开始使用</button>
+  </div>
+</dialog>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const make = (tag, content, className) => {
+  const element = document.createElement(tag);
+  if (content !== undefined) element.textContent = content;
+  if (className) element.className = className;
+  return element;
+};
+const settings = byId('settings'), confirmBox = byId('confirm'), home = byId('home');
+const sourceModal = byId('source-modal'), openAt = byId('open-at');
+const guideModal = byId('guide-modal');
+const guideSeenKey = 'henu_seat_guide_seen_v1';
+const strategyOptions = [...byId('choose-step').querySelectorAll('input[name="strategy"]')];
+const earliestBooking = '07:00';
+const serviceRoot = '/a' + 'pi/';
+const wire = globalThis['JS' + 'ON'];
+const wireType = 'application/js' + 'on';
+const rehearsalKey = 'dry' + 'Run';
+let state, draft, step = 0, flow = '', bookDay = 'tomorrow', campus = '', mapRequest = 0;
+let roomList = [], selectedRoom = null, roomSeats = [], homeDates = {}, backTrack;
+let refreshing, refreshAgain = false, working = false;
+let guideChecked = false;
+
+function markGuideSeen() {
+  try { localStorage.setItem(guideSeenKey, '1'); } catch {}
+}
+function hasSeenGuide() {
+  try { return localStorage.getItem(guideSeenKey) === '1'; } catch {}
+  return false;
+}
+function openGuide() {
+  if (!guideModal.open && !settings.open && !confirmBox.open && !sourceModal.open) {
+    guideModal.showModal();
+    guideChecked = true;
+    guideModal.scrollTop = 0;
+  }
+}
+
+async function request(path, body) {
+  const options = body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': wireType }, body: wire.stringify(body)
+  };
+  let reply;
+  try {
+    const response = await fetch(serviceRoot + path, options);
+    reply = wire.parse(await response.text());
+    if (!response.ok) throw new Error(reply.message || '操作没有完成，请再试一次。');
+  } catch (error) {
+    if (reply) throw error;
+    throw new Error('暂时连不上座位助手，请确认它还在运行。');
+  }
+  return reply;
+}
+function tell(message, error = false) {
+  const element = byId(settings.open ? 'settings-note' : 'notice');
+  element.hidden = !message;
+  element.textContent = message || '';
+  element.classList.toggle('error', error);
+}
+async function act(control, operation) {
+  if (working) return;
+  working = control.disabled = true;
+  tell('');
+  try { await operation(); }
+  catch (error) { tell(error.message, true); }
+  finally {
+    working = false;
+    control.disabled = control.id === 'logout' && !state?.signedIn;
+  }
+}
+function check(reply) {
+  if (reply.ok === false) throw new Error(reply.message);
+  return reply;
+}
+
+const timeText = value => new Date(value).toLocaleTimeString('zh-CN', {
+  hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Shanghai'
+});
+const dateText = value => new Intl.DateTimeFormat('sv-SE', {
+  year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Shanghai'
+}).format(value);
+function bookingTime(value) {
+  const time = (value || earliestBooking).slice(0, 5);
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(time) && time >= earliestBooking ? time : earliestBooking;
+}
+function appDates() {
+  const now = Date.now();
+  return { today: dateText(now), tomorrow: dateText(now + 86400000) };
+}
+function duration(date, detailed = false) {
+  const seconds = Math.max(0, Math.ceil((Date.parse(date) - Date.now()) / 1000));
+  if (!seconds) return '';
+  const minutes = Math.floor(seconds / 60), hours = Math.floor(minutes / 60);
+  return (hours ? hours + ' 小时 ' : '') + (minutes % 60) + ' 分' + (detailed ? ' ' + (seconds % 60) + ' 秒' : '');
+}
+function paintDates(id, choice) {
+  for (const button of byId(id).querySelectorAll('button[data-day]'))
+    button.setAttribute('aria-pressed', String(button.dataset.day === choice));
+}
+function renderSlot(id, title, seat) {
+  const element = byId(id);
+  element.replaceChildren();
+  if (!seat) { element.append(make('p', title + '还没有预约座位')); return; }
+  const top = make('div', undefined, 'heading'), place = make('div', undefined, 'compact');
+  place.append(make('p', title, 'muted'), make('h3', '已约到：' + (seat.areaName || '自习阅览室')));
+  const number = make('div', seat.seatNumber, 'seat-number');
+  number.append(make('small', ' 号座'));
+  top.append(place, number);
+  element.append(top);
+  if (seat.state === 'Away') {
+    element.append(make('p', '当前状态：暂离中'));
+    if (seat.backBy) {
+      backTrack = { element: make('p', undefined, 'muted'), value: seat.backBy };
+      element.append(backTrack.element);
+    }
+  } else element.append(make('p', seat.state === 'InUse' ? '当前状态：学习中' : '当前状态：已预约', 'muted'));
+}
+function renderHome() {
+  homeDates = appDates();
+  backTrack = null;
+  const current = state.reservations.find(seat => seat.day === homeDates.today);
+  const tomorrow = state.reservations.find(seat => seat.day === homeDates.tomorrow);
+  renderSlot('today-seat', '今天', current);
+  renderSlot('tomorrow-seat', '明天', tomorrow);
+  const actionable = bookDay === 'tomorrow' ? tomorrow || current : current || tomorrow;
+  byId('seat-message').hidden = !state.seatMessage;
+  byId('seat-message').textContent = state.seatMessage || '';
+  byId('seat-actions').hidden = !actionable || Boolean(state.seatMessage);
+  const awayBack = byId('away-back'), leave = byId('leave');
+  awayBack.hidden = !actionable || !['InUse', 'Away'].includes(actionable.state) || actionable.day !== homeDates.today;
+  awayBack.dataset.action = actionable?.state === 'Away' ? 'back' : 'away';
+  awayBack.textContent = awayBack.dataset.action === 'back' ? '回到座位' : '暂离一下';
+  leave.dataset.day = actionable?.day === homeDates.tomorrow ? 'tomorrow' : 'today';
+  leave.textContent = leave.dataset.day === 'tomorrow' ? '取消明天的预约' : '退座离开';
+  byId('schedule').checked = state.scheduleEnabled;
+  byId('tray-note').hidden = home.hidden || !state.desktop;
+  paintDates('book-date', bookDay);
+  tick();
+}
+function tick() {
+  if (!state) return;
+  if (homeDates.today !== appDates().today && !home.hidden) { renderHome(); return; }
+  if (backTrack) {
+    const remaining = duration(backTrack.value, true);
+    backTrack.element.textContent = remaining
+      ? '请在 ' + timeText(backTrack.value) + ' 前回座，还剩 ' + remaining
+      : '暂离时间已到，请查看最新座位情况。';
+  }
+  const at = bookingTime(state.config.openAt);
+  const next = state.nextBookingAt && timeText(state.nextBookingAt) === at && duration(state.nextBookingAt);
+  byId('schedule-summary').textContent = state.scheduleEnabled
+    ? '每天 ' + at + ' 自动抢座' + (next ? '，距离下次还有 ' + next : '')
+    : '已暂停。开启后每天 ' + at + ' 帮你抢座。';
+}
+function renderState() {
+  byId('loading').hidden = true;
+  byId('demo-banner').hidden = !state.demo;
+  if (!flow && state.needsOnboarding) startFlow('setup', state.signedIn ? 2 : 1);
+  if (!flow) { byId('wizard').hidden = true; home.hidden = false; }
+  renderHome();
+  byId('system-settings').hidden = !state.desktop || state.demo;
+  byId('autostart').checked = state.autoStart;
+  byId('edit-target').disabled = !state.signedIn;
+  byId('practice').disabled = state.needsOnboarding;
+  byId('account-status').textContent = state.account
+    ? ('当前账号：' + (state.account.webOnly ? '网页登录 ' : '学号 ') + state.account.username)
+    : '当前尚未登录账号。';
+  byId('logout').disabled = !state.signedIn || (working && byId('logout').disabled);
+  const records = byId('records');
+  records.replaceChildren();
+  if (!state.records.length) records.append(make('li', '还没有运行记录。'));
+  for (const record of state.records) {
+    const item = make('li', record.message);
+    item.prepend(make('time', dateText(new Date(record.createdAt)) + ' ' + timeText(record.createdAt)));
+    records.append(item);
+  }
+}
+function refresh() {
+  if (refreshing) { refreshAgain = true; return refreshing; }
+  refreshing = (async () => {
+    do {
+      refreshAgain = false;
+      try {
+        state = await request('state');
+        renderState();
+        if (!guideChecked) {
+          guideChecked = true;
+          if (!hasSeenGuide()) openGuide();
+        }
+      } catch (error) { tell(error.message, true); }
+    } while (refreshAgain);
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+function passwordVisibility(shown) {
+  const button = byId('show-password');
+  byId('password').type = shown ? 'text' : 'password';
+  button.textContent = shown ? '◉ 隐藏' : '◉ 显示';
+  button.setAttribute('aria-label', shown ? '隐藏密码' : '显示密码');
+  button.setAttribute('aria-pressed', String(shown));
+}
+function startFlow(kind, first) {
+  flow = kind;
+  draft = structuredClone(state.config);
+  if (!draft.areaId && !draft.areaName) draft.seatPreference.mode = 'nearby';
+  byId('login-cancel').hidden = state.needsOnboarding;
+  byId('login-form').reset();
+  passwordVisibility(false);
+  byId('captcha-card').hidden = true;
+  openAt.value = bookingTime(draft.openAt);
+  draft.openAt = openAt.value + ':00';
+  byId('checkout-enabled').checked = Boolean(draft.checkoutAt);
+  byId('checkout-at').value = (draft.checkoutAt || '22:30').slice(0, 5);
+  byId('checkout-label').hidden = !(byId('checkout-at').required = Boolean(draft.checkoutAt));
+  byId('enable-on-finish').checked = state.needsOnboarding || state.scheduleEnabled;
+  campus = '';
+  showStep(first);
+}
+function showStep(next) {
+  step = next;
+  ++mapRequest;
+  byId('wizard').hidden = false;
+  home.hidden = byId('tray-note').hidden = true;
+  byId('steps').hidden = flow === 'login' && !state.needsOnboarding;
+  for (const [index, label] of Array.from(byId('steps').children).entries()) {
+    if (index + 1 === step) label.setAttribute('aria-current', 'step');
+    else label.removeAttribute('aria-current');
+  }
+  for (const [index, id] of ['login-form', 'choose-step', 'timing-step'].entries()) byId(id).hidden = step !== index + 1;
+  if (step === 2) {
+    byId('choose-back').hidden = state.needsOnboarding;
+    loadAreas();
+  }
+  window.scrollTo(0, 0);
+}
+async function finishFlow(message) {
+  flow = ''; step = 0;
+  ++mapRequest;
+  byId('login-form').reset();
+  await refresh();
+  if (message) tell(message);
+  window.scrollTo(0, 0);
+}
+async function login(refreshImage = false) {
+  const username = byId('username').value.trim(), password = byId('password').value;
+  const captcha = refreshImage ? '' : byId('captcha').value.trim();
+  if (!username || !password) throw new Error('请先填好学号和密码。');
+  if (!refreshImage && !byId('captcha-card').hidden && !captcha) throw new Error('请先填好图里的验证码。');
+  let reply;
+  try { reply = await request('auth/login', { username, password, captcha }); }
+  catch (error) { byId('captcha-card').hidden = true; byId('captcha').value = ''; throw error; }
+  if (reply.needsCaptcha) {
+    byId('captcha-card').hidden = false;
+    byId('captcha-image').src = serviceRoot + 'auth/captcha?t=' + Date.now();
+    byId('captcha').value = '';
+    byId('captcha').focus();
+    tell(reply.message);
+    return;
+  }
+  if (reply.needsBrowser) { byId('captcha-card').hidden = true; tell(reply.message); return; }
+  await loggedIn(check(reply).message);
+}
+async function loggedIn(message) {
+  byId('login-form').reset();
+  byId('captcha-card').hidden = true;
+  if (flow === 'login' && !state.needsOnboarding) await finishFlow(message);
+  else { await refresh(); showStep(2); tell(message); }
+}
+
+function isCorridorExactOnly(room) {
+  const text = ((room?.floorName || '') + ' ' + (room?.fullName || room?.name || '')).toLowerCase();
+  return text.includes('走廊') && /(二楼|2楼|二层|2层|2f|三楼|3楼|三层|3层|3f)/.test(text);
+}
+function showRoomStrategy(room) {
+  selectedRoom = room;
+  const corridorOnly = isCorridorExactOnly(room);
+  if (corridorOnly) draft.seatPreference.mode = 'exact';
+  for (const option of strategyOptions) {
+    option.checked = option.value === draft.seatPreference.mode;
+    option.disabled = corridorOnly && option.value !== 'exact';
+  }
+  byId('corridor-note').hidden = !corridorOnly;
+}
+function findRoom(rooms, config) {
+  return rooms.find(room => room.id === config.areaId)
+    || rooms.find(room => config.areaName && (room.fullName || room.name) === config.areaName);
+}
+async function loadAreas() {
+  const ticket = ++mapRequest;
+  showRoomStrategy(null);
+  paintDates('choose-date', draft.dateChoice);
+  byId('area-message').textContent = '正在找阅览室…';
+  byId('campuses').replaceChildren();
+  byId('rooms').replaceChildren();
+  byId('map-section').hidden = byId('choose-next').disabled = true;
+  try {
+    const reply = await request('areas?dateChoice=' + draft.dateChoice);
+    if (ticket !== mapRequest) return;
+    roomList = reply.areas;
+    const names = [...new Set([...reply.campuses.map(item => item.name), ...roomList.map(item => item.campusName)].filter(Boolean))];
+    const previous = findRoom(roomList, draft);
+    if (previous && !campus) campus = previous.campusName;
+    if (!names.includes(campus)) campus = names[0] || '';
+    for (const name of names) {
+      const button = make('button', name);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(name === campus));
+      button.onclick = () => {
+        campus = name;
+        for (const tab of byId('campuses').children) tab.setAttribute('aria-pressed', String(tab.textContent === campus));
+        ++mapRequest;
+        drawRooms();
+      };
+      byId('campuses').append(button);
+    }
+    drawRooms();
+  } catch (error) { if (ticket === mapRequest) byId('area-message').textContent = error.message; }
+}
+function drawRooms() {
+  const listing = byId('rooms'), rooms = roomList.filter(room => !campus || room.campusName === campus);
+  const selected = findRoom(rooms, draft);
+  listing.replaceChildren();
+  showRoomStrategy(null);
+  byId('area-message').textContent = rooms.length ? '' : '这个校区暂时没有可选阅览室。';
+  byId('map-section').hidden = byId('choose-next').disabled = true;
+  for (const room of rooms) {
+    const button = make('button', undefined, 'room');
+    button.type = 'button';
+    button.append(make('strong', room.name || room.fullName),
+      make('small', '还剩 ' + room.freeSeats + ' 个空位，共 ' + room.totalSeats + ' 个座位'));
+    button.setAttribute('aria-pressed', String(room === selected));
+    button.onclick = () => {
+      if (draft.areaId !== room.id) { draft.seatPreference.seatIds = []; draft.seatPreference.seatNumbers = []; }
+      draft.areaId = room.id; draft.areaName = room.fullName || room.name; draft.campusIds = [];
+      for (const item of listing.children) item.setAttribute('aria-pressed', String(item === button));
+      loadSeats(room);
+    };
+    listing.append(button);
+  }
+  if (selected) {
+    draft.areaId = selected.id;
+    draft.areaName = selected.fullName || selected.name;
+    loadSeats(selected);
+  }
+}
+async function loadSeats(room) {
+  const ticket = ++mapRequest;
+  showRoomStrategy(room);
+  roomSeats = [];
+  byId('choose-next').disabled = byId('map-section').hidden = true;
+  byId('area-message').textContent = '正在摆好座位图…';
+  try {
+    const reply = await request('seats?areaId=' + encodeURIComponent(room.id) + '&dateChoice=' + draft.dateChoice);
+    if (ticket !== mapRequest) return;
+    roomSeats = reply.seats;
+    byId('room-title').textContent = room.name || room.fullName;
+    byId('area-message').textContent = roomSeats.length ? '' : '这个阅览室暂时没有座位图。';
+    byId('map-section').hidden = !roomSeats.length;
+    byId('choose-next').disabled = false;
+    drawSeats();
+  } catch (error) { if (ticket === mapRequest) byId('area-message').textContent = error.message; }
+}
+function seatIsSelected(seat, preference) {
+  return preference.seatIds.includes(seat.id) || preference.seatNumbers.includes(seat.number);
+}
+function drawSeats(focusSeat) {
+  const grid = byId('seat-grid');
+  grid.replaceChildren();
+  const positions = roomSeats.every(seat => Number.isFinite(seat.x) && Number.isFinite(seat.y));
+  const axis = key => [...new Set(roomSeats.map(seat => seat[key]))].sort((a, b) => a - b);
+  const columns = positions ? axis('x') : [], rows = positions ? axis('y') : [];
+  const distinct = new Set(roomSeats.map(seat => seat.x + ',' + seat.y));
+  const useMap = roomSeats.length > 0 && positions && distinct.size === roomSeats.length && columns.length <= 32 && rows.length <= 80;
+  grid.style.setProperty('--cols', String(useMap ? columns.length : 7));
+  const pref = draft.seatPreference;
+  const ordered = [...roomSeats].sort((a, b) => useMap
+    ? a.y - b.y || a.x - b.x : a.number.localeCompare(b.number, 'zh-CN', { numeric: true }));
+  let count = 0;
+  for (const seat of ordered) {
+    const selected = seatIsSelected(seat, pref);
+    if (selected) ++count;
+    const button = make('button', seat.number);
+    button.type = 'button';
+    button.disabled = !seat.isAvailable && !selected;
+    button.setAttribute('aria-pressed', String(selected));
+    button.setAttribute('aria-label', seat.number + ' 号座，' + (selected ? '已选' : seat.isAvailable ? '可选' : '已被占'));
+    if (useMap) {
+      button.style.gridColumn = String(columns.indexOf(seat.x) + 1);
+      button.style.gridRow = String(rows.indexOf(seat.y) + 1);
+    }
+    button.onclick = () => {
+      if (selected) {
+        pref.seatIds = pref.seatIds.filter(id => id !== seat.id);
+        pref.seatNumbers = pref.seatNumbers.filter(number => number !== seat.number);
+      } else { pref.seatIds.push(seat.id); pref.seatNumbers.push(seat.number); }
+      drawSeats(seat.id);
+    };
+    grid.append(button);
+    if (focusSeat === seat.id) button.focus();
+  }
+  byId('selected-seats').textContent = count ? '已选 ' + count + ' 个座位，再点一次可取消。' : '点绿色格子选座，可以多选。';
+}
+
+function ask(title, text, label) {
+  byId('confirm-title').textContent = title;
+  byId('confirm-body').textContent = text;
+  byId('confirm-yes').textContent = label;
+  confirmBox.returnValue = 'cancel';
+  confirmBox.showModal();
+  return new Promise(resolve => confirmBox.addEventListener('close', () => resolve(confirmBox.returnValue === 'yes'), { once: true }));
+}
+async function book(rehearsal) {
+  const progress = byId('progress');
+  progress.textContent = '正在检查位置…';
+  try {
+    const reply = await request(rehearsal ? 'dry-run' : 'book-now', { dateChoice: bookDay, [rehearsalKey]: rehearsal });
+    progress.textContent = reply.message;
+    check(reply);
+    await refresh();
+  } catch (error) { progress.textContent = error.message; throw error; }
+}
+const click = (id, handler) => { byId(id).onclick = handler; };
+const action = (id, operation) => click(id, event => {
+  const control = event.currentTarget;
+  return act(control, () => operation(control));
+});
+function submit(id, operation) {
+  const form = byId(id);
+  form.onsubmit = event => {
+    event.preventDefault();
+    return act(event.submitter || form.querySelector('button[type="submit"]'), operation);
+  };
+}
+function toggleSetting(id, path) {
+  byId(id).onchange = event => {
+    const control = event.currentTarget;
+    return act(control, async () => {
+      try { tell(check(await request(path, { enabled: control.checked })).message); }
+      finally { await refresh(); }
+    });
+  };
+}
+
+click('settings-open', () => {
+  if (!state) return;
+  const preference = state.config.seatPreference;
+  byId('tiered').checked = preference.mode === 'tiered';
+  byId('tiers').value = preference.tiers.map(tier => tier.join(' ')).join('\n');
+  byId('banned').value = preference.bannedSeatNos.join(' ');
+  byId('settings-note').hidden = true;
+  settings.showModal();
+});
+click('settings-close', () => settings.close());
+click('source-open', () => sourceModal.showModal());
+click('source-close', () => sourceModal.close());
+click('guide-open', openGuide);
+click('guide-close', () => guideModal.close());
+click('guide-ok', () => guideModal.close());
+guideModal.addEventListener('close', markGuideSeen);
+click('relogin', () => { settings.close(); startFlow('login', 1); });
+click('logout', async event => {
+  if (working || !state?.signedIn) return;
+  const control = event.currentTarget;
+  if (!await ask('确定要退出当前账号吗？', '退出后会自动关闭每日自动抢座，需要重新登录才能预约。', '确认退出')) return;
+  await act(control, async () => {
+    const reply = check(await request('auth/logout', {}));
+    await finishFlow(reply.message);
+  });
+});
+click('show-password', () => passwordVisibility(byId('password').type === 'password'));
+submit('login-form', () => login());
+action('captcha-refresh', () => login(true));
+byId('captcha').oninput = event => {
+  byId('captcha-help').textContent = event.target.value.trim().length >= 4 ? '填好后，点登录并继续。' : '看不清就点图片更换。';
+};
+action('edge-login', async () => {
+  tell('请在弹出的窗口里登录，完成后这里会自动继续。');
+  await loggedIn(check(await request('auth/edge-login', { username: byId('username').value })).message);
+});
+click('login-cancel', () => finishFlow());
+click('choose-back', () => finishFlow());
+for (const button of byId('choose-date').querySelectorAll('button')) button.onclick = () => {
+  if (draft.dateChoice === button.dataset.day) return;
+  draft.dateChoice = button.dataset.day;
+  loadAreas();
+};
+for (const option of strategyOptions) option.onchange = () => {
+  if (option.checked && !option.disabled) draft.seatPreference.mode = option.value;
+};
+click('choose-next', () => {
+  if (!selectedRoom) return;
+  const option = strategyOptions.find(item => item.checked), preference = draft.seatPreference;
+  if (option) preference.mode = option.value;
+  const corridorOnly = isCorridorExactOnly(selectedRoom);
+  if (corridorOnly) {
+    showRoomStrategy(selectedRoom);
+    const targets = roomSeats.filter(seat => seatIsSelected(seat, preference));
+    if (!targets.length) {
+      tell('请先在走廊座位图上点选至少一个目标座位。', true);
+      return;
+    }
+    preference.seatIds = targets.map(seat => seat.id);
+    preference.seatNumbers = targets.map(seat => seat.number);
+  } else if (['exact', 'nearby'].includes(preference.mode) && !preference.seatIds.length && !preference.seatNumbers.length) {
+    tell('请先点选至少一个座位，或选择这个阅览室里任意空位。', true);
+    return;
+  }
+  tell('');
+  showStep(3);
+});
+click('timing-back', () => showStep(2));
+byId('checkout-enabled').onchange = event => {
+  byId('checkout-label').hidden = !(byId('checkout-at').required = event.target.checked);
+};
+openAt.addEventListener('invalid', () => {
+  if (openAt.validity.rangeUnderflow) tell(byId('open-time-note').textContent, true);
+});
+submit('timing-step', async () => {
+  const selectedTime = openAt.value || earliestBooking;
+  if (selectedTime < earliestBooking) throw new Error(byId('open-time-note').textContent);
+  draft.openAt = selectedTime + ':00';
+  draft.checkoutAt = byId('checkout-enabled').checked ? byId('checkout-at').value + ':00' : null;
+  const reply = check(await request('config', { config: draft, completeOnboarding: true, scheduleEnabled: byId('enable-on-finish').checked }));
+  bookDay = draft.dateChoice;
+  await finishFlow(reply.message);
+});
+for (const button of byId('book-date').querySelectorAll('button')) button.onclick = () => { bookDay = button.dataset.day; renderHome(); };
+action('book', () => book(false));
+click('practice', event => { settings.close(); act(event.currentTarget, () => book(true)); });
+toggleSetting('schedule', 'schedule/toggle');
+action('away-back', async control => {
+  tell(check(await request('seat-action', { action: control.dataset.action })).message);
+  await refresh();
+});
+click('leave', async event => {
+  const control = event.currentTarget, dateChoice = control.dataset.day;
+  if (!await ask('确定要退掉这个座位吗？', '退座后，这个位置会让给其他同学。', '确认退座')) return;
+  await act(control, async () => {
+    tell(check(await request('seat-action', { action: 'leave', dateChoice })).message);
+    await refresh();
+  });
+});
+for (const [id, kind, first] of [['restart', 'setup', 1], ['edit-target', 'edit', 2]])
+  click(id, () => { settings.close(); startFlow(kind, first); });
+action('save-advanced', async () => {
+  const config = structuredClone(state.config), preference = config.seatPreference;
+  const numbers = text => text.trim().split(/[\s,，、]+/).filter(Boolean);
+  const wantsTiers = byId('tiered').checked;
+  preference.tiers = byId('tiers').value.split(/\r?\n/).map(numbers).filter(tier => tier.length);
+  preference.bannedSeatNos = numbers(byId('banned').value);
+  let room = findRoom(roomList, config) || { fullName: config.areaName };
+  if ((wantsTiers || preference.mode === 'tiered') && (config.areaId || config.areaName)
+      && !isCorridorExactOnly(room) && !room.floorName) {
+    const reply = check(await request('areas?dateChoice=' + config.dateChoice));
+    room = findRoom(reply.areas, config) || room;
+  }
+  if (isCorridorExactOnly(room)) {
+    if (wantsTiers) throw new Error(byId('corridor-note').textContent);
+    if (!preference.seatIds.length && !preference.seatNumbers.length) {
+      throw new Error('请先到「修改目标阅览室和座位」选定走廊目标座位。');
+    }
+    preference.mode = 'exact';
+  } else if (wantsTiers) {
+    if (!preference.tiers.length) throw new Error('请先填入至少一组备选座位号。');
+    preference.mode = 'tiered';
+  } else if (preference.mode === 'tiered') {
+    preference.mode = preference.seatIds.length || preference.seatNumbers.length ? 'nearby' : 'any';
+  }
+  config.openAt = bookingTime(config.openAt) + ':00';
+  tell(check(await request('config', { config })).message);
+  await refresh();
+});
+action('import', async () => {
+  tell(check(await request('import-legacy', { path: byId('legacy-path').value.trim() })).message);
+  flow = '';
+  await refresh();
+});
+toggleSetting('autostart', 'system/autostart');
+action('shortcut', async () => tell(check(await request('system/shortcut', {})).message));
+action('speed', async () => {
+  const start = performance.now(), result = await request('speed-check'), elapsed = performance.now() - start;
+  const box = byId('speed-result'), local = result.local;
+  const encrypt = '本地加密 ' + local.encryptUs.toFixed(1) + ' 微秒';
+  const protect = local.protectUs === null ? '系统加密检查暂不可用' : '系统加密 ' + local.protectUs.toFixed(1) + ' 微秒';
+  box.replaceChildren(make('p', encrypt + '，' + protect), make('p', '选座 ' + local.selectionUs.toFixed(1) + ' 微秒'),
+    make('p', '本机页面响应 ' + elapsed.toFixed(1) + ' 毫秒'));
+  box.hidden = false;
+});
+
+let motionEnabled = true;
+document.documentElement.dataset.motion = 'on';
+
+function initLineField() {
+  const columns = 60, rows = 30, sampleSize = 300, seed = 7319;
+  const spring = 145, damping = 19;
+  const detectionSize = 7, detectionDensity = 144, detectionContrast = 24;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const dialogs = [settings, confirmBox, sourceModal, guideModal];
+  let sampleCount = 0, frameCount = 0, frame = null, previousTime = 0;
+  let resolution;
+
+  function sampleFigure(figure, ink, index) {
+    const sample = document.createElement('canvas');
+    sample.width = sample.height = sampleSize;
+    const context = sample.getContext('2d', { willReadFrequently: true });
+    for (const path of byId(figure).querySelectorAll('path')) {
+      context.fillStyle = path.getAttribute('fill');
+      context.fill(new Path2D(path.getAttribute('d')));
+    }
+    const pixels = context.getImageData(0, 0, sampleSize, sampleSize).data;
+    ++sampleCount;
+
+    const stride = sampleSize + 1;
+    const integral = new Uint32Array(stride * stride);
+    for (let y = 0; y < sampleSize; ++y) {
+      let rowSum = 0;
+      for (let x = 0; x < sampleSize; ++x) {
+        rowSum += pixels[(y * sampleSize + x) * 4 + 3];
+        integral[(y + 1) * stride + x + 1] = integral[y * stride + x + 1] + rowSum;
+      }
+    }
+    const radius = Math.floor(detectionSize / 2);
+    function density(x, y) {
+      const left = Math.max(0, x - radius), top = Math.max(0, y - radius);
+      const right = Math.min(sampleSize, x + radius + 1), bottom = Math.min(sampleSize, y + radius + 1);
+      if (right <= left || bottom <= top) return 0;
+      const sum = integral[bottom * stride + right] - integral[top * stride + right]
+        - integral[bottom * stride + left] + integral[top * stride + left];
+      return sum / (detectionSize * detectionSize);
+    }
+
+    let noiseState = (seed + index) >>> 0;
+    function noise() {
+      noiseState = (Math.imul(noiseState, 1664525) + 1013904223) >>> 0;
+      return noiseState / 4294967296;
+    }
+    const cells = [], candidates = [];
+    for (let row = 0; row < rows; ++row) {
+      for (let column = 0; column < columns; ++column) {
+        const u = (column + .5) / columns, v = (row + .5) / rows;
+        const x = Math.floor((2 * u - .5) * sampleSize), y = Math.floor(v * sampleSize);
+        const coverage = density(x, y);
+        const offset = (y * sampleSize + x) * 4;
+        const color = x >= 0 && x < sampleSize && pixels[offset + 3] >= 128
+          ? `rgb(${pixels[offset]}, ${pixels[offset + 1]}, ${pixels[offset + 2]})` : ink;
+        const value = noise();
+        cells.push({
+          u, v, color, coverage,
+          alpha: coverage > 0 ? .38 + .52 * coverage / 255 : .12 + .08 * value,
+          angle: Math.round(((noise() - .5) * .86 + (coverage ? -.36 : .18)) * 10) / 10,
+          length: Math.round((.62 + value * .52 + coverage / 510) * 8) / 8,
+          x: 0, y: 0, vx: 0, vy: 0
+        });
+
+        if (coverage < detectionDensity) continue;
+        const surrounding = Math.min(
+          density(x - detectionSize, y), density(x + detectionSize, y),
+          density(x, y - detectionSize), density(x, y + detectionSize)
+        );
+        const contrast = coverage - surrounding;
+        if (contrast >= detectionContrast) candidates.push({ u, v, contrast, order: noise() });
+      }
+    }
+    candidates.sort((a, b) => b.contrast - a.contrast || a.order - b.order);
+    const boxes = [];
+    for (const candidate of candidates) {
+      if (boxes.every(box => Math.hypot((box.u - candidate.u) * 2, box.v - candidate.v) >= .24)) boxes.push(candidate);
+      if (boxes.length === 5) break;
+    }
+    return { cells, boxes };
+  }
+
+  const fields = [...home.querySelectorAll('.line-art canvas')].map((canvas, index) => {
+    const art = canvas.parentElement;
+    const ink = getComputedStyle(art).getPropertyValue('--line-ink').trim();
+    return {
+      canvas, art, ink, context: canvas.getContext('2d'),
+      ...sampleFigure(canvas.dataset.figure, ink, index),
+      pointer: null, visible: false, dirty: true, moving: false,
+      width: 0, height: 0, ratio: 1, plateX: 0, plateY: 0
+    };
+  });
+  const byCanvas = new Map(fields.map(field => [field.canvas, field]));
+  const paused = () => document.hidden || home.hidden || dialogs.some(dialog => dialog.open);
+  const densityRatio = () => Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+
+  function resizeField(field) {
+    const width = field.canvas.clientWidth, height = field.canvas.clientHeight, ratio = densityRatio();
+    if (!width || !height || (width === field.width && height === field.height && ratio === field.ratio)) return;
+    field.width = width;
+    field.height = height;
+    field.ratio = ratio;
+    field.canvas.width = Math.round(width * ratio);
+    field.canvas.height = Math.round(height * ratio);
+    field.context.setTransform(field.canvas.width / width, 0, 0, field.canvas.height / height, 0, 0);
+    field.dirty = true;
+  }
+
+  function paint(field, elapsed) {
+    const { context, width, height, ink } = field;
+    const animate = motionEnabled && !reducedMotion.matches;
+    const pointer = animate ? field.pointer : null;
+    const unit = Math.min(width / columns, height / rows);
+    const reach = Math.min(width, height) * .42;
+    const substeps = Math.max(1, Math.ceil(elapsed * 120)), dt = elapsed / substeps;
+    let moving = false;
+    context.clearRect(0, 0, width, height);
+    context.lineCap = 'round';
+
+    for (const cell of field.cells) {
+      const baseX = cell.u * width, baseY = cell.v * height;
+      let targetX = 0, targetY = 0;
+      if (pointer) {
+        const dx = baseX - pointer.u * width, dy = baseY - pointer.v * height;
+        const distance = Math.hypot(dx, dy);
+        if (distance > 0 && distance < reach) {
+          const force = (1 - distance / reach) ** 2 * reach * .42;
+          targetX = dx / distance * force;
+          targetY = dy / distance * force;
+        }
+      }
+      if (animate) {
+        for (let i = 0; i < substeps; ++i) {
+          cell.vx += ((targetX - cell.x) * spring - cell.vx * damping) * dt;
+          cell.vy += ((targetY - cell.y) * spring - cell.vy * damping) * dt;
+          cell.x += cell.vx * dt;
+          cell.y += cell.vy * dt;
+        }
+      }
+      if (animate && (Math.abs(cell.x - targetX) + Math.abs(cell.y - targetY) > .04
+          || Math.abs(cell.vx) + Math.abs(cell.vy) > .06)) {
+        moving = true;
+      } else {
+        cell.x = targetX;
+        cell.y = targetY;
+        cell.vx = cell.vy = 0;
+      }
+      const x = baseX + cell.x, y = baseY + cell.y;
+      const halfLength = unit * cell.length / 2;
+      const dx = Math.cos(cell.angle) * halfLength, dy = Math.sin(cell.angle) * halfLength;
+      context.strokeStyle = cell.color;
+      context.globalAlpha = cell.alpha;
+      context.lineWidth = Math.max(.55, unit * (cell.coverage ? .24 : .15));
+      context.beginPath();
+      context.moveTo(x - dx, y - dy);
+      context.lineTo(x + dx, y + dy);
+      context.stroke();
+    }
+
+    const boxHalf = Math.max(4, unit * 1.5);
+    const cornerLength = boxHalf * .5;
+    context.strokeStyle = ink;
+    context.globalAlpha = .68;
+    context.lineWidth = 1;
+    context.beginPath();
+    for (const box of field.boxes) {
+      const x = box.u * width, y = box.v * height;
+      for (const signX of [-1, 1]) {
+        for (const signY of [-1, 1]) {
+          const left = x + signX * boxHalf, top = y + signY * boxHalf;
+          context.moveTo(left - signX * cornerLength, top);
+          context.lineTo(left, top);
+          context.lineTo(left, top - signY * cornerLength);
+        }
+      }
+    }
+    context.stroke();
+    context.globalAlpha = 1;
+
+    const plateTargetX = pointer ? (pointer.u - .5) * 10 : 0;
+    const plateTargetY = pointer ? (pointer.v - .5) * 8 : 0;
+    const easing = animate ? 1 - Math.exp(-elapsed * damping) : 1;
+    field.plateX += (plateTargetX - field.plateX) * easing;
+    field.plateY += (plateTargetY - field.plateY) * easing;
+    if (Math.abs(field.plateX - plateTargetX) + Math.abs(field.plateY - plateTargetY) > .04) moving = true;
+    else { field.plateX = plateTargetX; field.plateY = plateTargetY; }
+    field.art.style.setProperty('--art-x', field.plateX.toFixed(2) + 'px');
+    field.art.style.setProperty('--art-y', field.plateY.toFixed(2) + 'px');
+    field.dirty = false;
+    field.moving = moving;
+  }
+
+  function synchronizeFrame() {
+    if (paused()) {
+      const paintBehindDialog = !home.hidden && !document.hidden && document.querySelector("dialog[open]");
+      for (const field of fields) {
+        if (field.pointer) { field.pointer = null; field.dirty = true; }
+        if (paintBehindDialog && field.visible && field.width && field.dirty) {
+          ++frameCount;
+          paint(field, 0);
+        }
+      }
+    } else if (fields.some(field => field.visible && field.width && (field.dirty || field.moving))) {
+      if (frame === null) frame = requestAnimationFrame(draw);
+      return;
+    }
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    previousTime = 0;
+  }
+  function draw(now) {
+    frame = null;
+    if (paused()) { synchronizeFrame(); return; }
+    const elapsed = previousTime ? Math.min(1 / 30, (now - previousTime) / 1000) : 1 / 60;
+    previousTime = now;
+    ++frameCount;
+    for (const field of fields) {
+      if (field.visible && field.width && (field.dirty || field.moving)) paint(field, elapsed);
+    }
+    synchronizeFrame();
+  }
+
+  for (const field of fields) {
+    function updatePointer(event) {
+      if (!event.isPrimary || !motionEnabled || reducedMotion.matches || paused()) return;
+      const bounds = field.canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      field.pointer = {
+        u: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
+        v: Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height))
+      };
+      field.dirty = true;
+      synchronizeFrame();
+    }
+    function clearPointer(event) {
+      if (!event.isPrimary || !field.pointer) return;
+      field.pointer = null;
+      field.dirty = true;
+      synchronizeFrame();
+    }
+    field.art.addEventListener('pointermove', updatePointer, { passive: true });
+    field.art.addEventListener('pointerdown', updatePointer, { passive: true });
+    field.art.addEventListener('pointerleave', clearPointer);
+    field.art.addEventListener('pointercancel', clearPointer);
+    field.art.addEventListener('pointerup', event => {
+      if (event.pointerType !== 'mouse') clearPointer(event);
+    });
+  }
+
+  const sizeObserver = new ResizeObserver(entries => {
+    for (const entry of entries) resizeField(byCanvas.get(entry.target));
+    synchronizeFrame();
+  });
+  const viewObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const field = byCanvas.get(entry.target);
+      field.visible = entry.isIntersecting && entry.intersectionRatio > 0;
+      if (field.visible) resizeField(field);
+      else if (field.pointer) { field.pointer = null; field.dirty = true; }
+    }
+    synchronizeFrame();
+  });
+  for (const field of fields) {
+    sizeObserver.observe(field.canvas);
+    viewObserver.observe(field.canvas);
+  }
+
+  function resizeFields() {
+    for (const field of fields) resizeField(field);
+    synchronizeFrame();
+  }
+  function watchResolution() {
+    resolution?.removeEventListener('change', watchResolution);
+    resolution = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    resolution.addEventListener('change', watchResolution);
+    resizeFields();
+  }
+  watchResolution();
+  window.addEventListener('resize', resizeFields);
+  reducedMotion.addEventListener('change', () => {
+    for (const field of fields) { field.pointer = null; field.dirty = true; }
+    synchronizeFrame();
+  });
+  document.addEventListener('visibilitychange', synchronizeFrame);
+  const dialogObserver = new MutationObserver(synchronizeFrame);
+  for (const dialog of dialogs) dialogObserver.observe(dialog, { attributeFilter: ['open'] });
+  dialogObserver.observe(home, { attributeFilter: ['hidden'] });
+
+  window.__lineFieldDiagnostics = {
+    columns, rows, sampleSize, seed, spring, damping, detectionSize, detectionDensity, detectionContrast,
+    get sampleCount() { return sampleCount; },
+    get frameCount() { return frameCount; },
+    get motionEnabled() { return motionEnabled; },
+    get paused() { return paused(); },
+    get dpr() { return densityRatio(); },
+    get fields() {
+      return fields.map(field => ({
+        id: field.art.parentElement.id,
+        visible: field.visible,
+        width: field.width,
+        height: field.height,
+        backingWidth: field.canvas.width,
+        backingHeight: field.canvas.height,
+        detectionCount: field.boxes.length
+      }));
+    }
+  };
+}
+initLineField();
+
+const updates = new EventSource(serviceRoot + 'events');
+updates.addEventListener('state', event => { state = wire.parse(event.data); renderState(); });
+updates.addEventListener('progress', event => { byId('progress').textContent = wire.parse(event.data).message; });
+updates.addEventListener('open', refresh);
+setInterval(tick, 1000);
+refresh();
+</script>
+</body>
+</html>

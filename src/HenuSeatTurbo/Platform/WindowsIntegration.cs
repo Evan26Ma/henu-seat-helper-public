@@ -1,0 +1,472 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using HenuSeatTurbo.Core;
+using Microsoft.Win32;
+
+namespace HenuSeatTurbo.Platform;
+
+public static class WindowsIntegration
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string AppName = "河大座位助手";
+    private const string RegistryValue = "HenuSeatTurbo";
+
+    public static bool HasDesktop => OperatingSystem.IsWindows() && Environment.UserInteractive
+        && Process.GetCurrentProcess().SessionId != 0 && GetShellWindow() != 0;
+
+    public static void PrepareConsole()
+    {
+        if (OperatingSystem.IsWindows() && !Console.IsOutputRedirected && !Console.IsErrorRedirected)
+            AttachConsole(uint.MaxValue);
+        try { Console.InputEncoding = Encoding.UTF8; }
+        catch (IOException) { }
+        try { Console.OutputEncoding = Encoding.UTF8; }
+        catch (IOException) { }
+    }
+
+    public static void ShowStartupError(string message) => MessageBoxW(0, message, AppName, 0x10);
+
+    public static void OpenAppWindow(string url, string edgeDataDir)
+    {
+        var edge = OperatingSystem.IsWindows() ? EdgeCdpLoginFallback.FindEdge() : null;
+        if (edge is not null)
+        {
+            Directory.CreateDirectory(edgeDataDir);
+            foreach (var relativePath in new[]
+            {
+                "GPUCache", "GPUPersistentCache", "ShaderCache", "GrShaderCache",
+                Path.Combine("Default", "GPUCache"), Path.Combine("Crashpad", "reports")
+            })
+            {
+                var cachePath = Path.Combine(edgeDataDir, relativePath);
+                try
+                {
+                    if (Directory.Exists(cachePath)) Directory.Delete(cachePath, recursive: true);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+
+            var tempDir = Path.Combine(edgeDataDir, "tmp");
+            Directory.CreateDirectory(tempDir);
+            var start = new ProcessStartInfo(edge) { UseShellExecute = false };
+            start.Environment["TEMP"] = tempDir;
+            start.Environment["TMP"] = tempDir;
+            start.ArgumentList.Add("--app=" + url);
+            start.ArgumentList.Add("--window-size=1240,860");
+            start.ArgumentList.Add("--proxy-bypass-list=127.0.0.1;localhost;<-loopback>");
+            start.ArgumentList.Add("--user-data-dir=" + edgeDataDir);
+            start.ArgumentList.Add("--no-first-run");
+            start.ArgumentList.Add("--disable-gpu");
+            start.ArgumentList.Add("--no-default-browser-check");
+            start.ArgumentList.Add("--disable-sync");
+            start.ArgumentList.Add("--disable-extensions");
+            start.ArgumentList.Add("--disable-background-networking");
+            start.ArgumentList.Add("--disable-background-mode");
+            start.ArgumentList.Add("--no-proxy-server");
+            start.ArgumentList.Add("--disable-features=msEdgeSidebarV2,msEdgeSync,msImplicitSignIn,AutoDarkModeForWebContents");
+            try
+            {
+                using var process = Process.Start(start);
+                if (process is not null) return;
+            }
+            catch (Win32Exception) { }
+        }
+        using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    }
+
+    public static bool IsAutoStartEnabled()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue(RegistryValue) is string command && !string.IsNullOrWhiteSpace(command);
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        { return false; }
+    }
+
+    public static void SetAutoStart(bool enable, string? dataDirectory = null)
+    {
+        if (!OperatingSystem.IsWindows()) throw new HenuException(ErrorKind.Rejected);
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        if (enable) key.SetValue(RegistryValue, Quote(InstalledPath()) + Arguments(dataDirectory));
+        else key.DeleteValue(RegistryValue, throwOnMissingValue: false);
+    }
+
+    public static async Task CreateDesktopShortcut(string? dataDirectory = null, CancellationToken token = default)
+    {
+        if (!OperatingSystem.IsWindows()) throw new HenuException(ErrorKind.Rejected);
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (!Directory.Exists(desktop)) throw new IOException();
+        var executable = InstalledPath();
+        var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
+            @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false, CreateNoWindow = true
+        };
+        var scratch = Path.Combine(dataDirectory ?? Path.Combine(AppContext.BaseDirectory, "HenuSeatData"), "edge-app-v2", "tmp");
+        Directory.CreateDirectory(scratch);
+        start.Environment["TEMP"] = scratch;
+        start.Environment["TMP"] = scratch;
+        start.Environment["HENU_SHORTCUT"] = Path.Combine(desktop, AppName + ".lnk");
+        start.Environment["HENU_EXE"] = executable;
+        start.Environment["HENU_SHORTCUT_ARGS"] = Arguments(dataDirectory).TrimStart();
+        start.ArgumentList.Add("-NoLogo");
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-NonInteractive");
+        start.ArgumentList.Add("-Command");
+        start.ArgumentList.Add("$ErrorActionPreference='Stop'; $shell=New-Object -ComObject WScript.Shell; "
+            + "$link=$shell.CreateShortcut($env:HENU_SHORTCUT); $link.TargetPath=$env:HENU_EXE; "
+            + "$link.WorkingDirectory=[IO.Path]::GetDirectoryName($env:HENU_EXE); "
+            + "$link.Arguments=$env:HENU_SHORTCUT_ARGS; $link.Save()");
+        using var process = Process.Start(start) ?? throw new IOException();
+        await process.WaitForExitAsync(token);
+        if (process.ExitCode != 0 || !File.Exists(start.Environment["HENU_SHORTCUT"])) throw new IOException();
+    }
+
+    private static string InstalledPath()
+    {
+        var path = Environment.ProcessPath;
+        if (path is null || Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            throw new HenuException(ErrorKind.Rejected);
+        return path;
+    }
+
+    private static string Arguments(string? directory) =>
+        directory is null ? "" : " --data-dir " + Quote(Path.TrimEndingDirectorySeparator(directory));
+
+    private static string Quote(string value)
+    {
+        var trailingSlash = value.Length - value.TrimEnd('\\').Length;
+        return "\"" + value + new string('\\', trailingSlash) + "\"";
+    }
+
+    public static Tray? StartTray(AppController app, Action focus, Action exit)
+    {
+        if (!HasDesktop) return null;
+        var tray = new Tray(app, focus, exit);
+        try { tray.Start(); return tray; }
+        catch (Exception error) when (error is InvalidOperationException or PlatformNotSupportedException
+            or Win32Exception) { tray.Dispose(); return null; }
+    }
+
+    public sealed class Tray : IDisposable
+    {
+        private const uint TrayMessage = 0x8001;
+        private const uint StateMessage = 0x8002;
+        private const uint BalloonMessage = 0x8003;
+        private const uint CloseMessage = 0x0010;
+        private const uint NifInfo = 0x10;
+        private const uint NimAdd = 0, NimModify = 1, NimDelete = 2;
+        private readonly AppController _app;
+        private readonly Action _focus;
+        private readonly Action _exit;
+        private readonly Thread _thread;
+        private readonly WindowProcedure _procedure;
+        private readonly CancellationTokenSource _stop = new();
+        private nint _window;
+        private nint _icon;
+        private uint _taskbarCreated;
+        private bool _added;
+        private string? _balloon;
+
+        internal Tray(AppController app, Action focus, Action exit)
+        {
+            _app = app;
+            _focus = focus;
+            _exit = exit;
+            _procedure = WindowProc;
+            _thread = new Thread(MessageLoop) { IsBackground = true, Name = "座位助手托盘" };
+        }
+
+        internal void Start()
+        {
+            if (OperatingSystem.IsWindows())
+                _thread.SetApartmentState(ApartmentState.STA);
+            _app.Changed += Update;
+            _app.BookingNotice += Notify;
+            _thread.Start();
+        }
+
+        private void Update(string kind, string _)
+        {
+            var window = Volatile.Read(ref _window);
+            if (window != 0 && kind == "state") PostMessageW(window, StateMessage, 0, 0);
+        }
+
+        private void Notify(string message)
+        {
+            Volatile.Write(ref _balloon, message);
+            var window = Volatile.Read(ref _window);
+            if (window != 0) PostMessageW(window, BalloonMessage, 0, 0);
+        }
+
+        private void MessageLoop()
+        {
+            var name = "HenuSeatTurbo.Tray." + Environment.ProcessId;
+            var instance = GetModuleHandleW(null);
+            var window = (nint)0;
+            var registered = false;
+            try
+            {
+                var type = new WindowClass
+                {
+                    Size = (uint)Marshal.SizeOf<WindowClass>(), Procedure = _procedure, Instance = instance, ClassName = name
+                };
+                registered = RegisterClassExW(ref type) != 0;
+                if (!registered || _stop.IsCancellationRequested) return;
+                window = CreateWindowExW(0, name, AppName, 0, 0, 0, 0, 0, 0, 0, instance, 0);
+                if (window == 0) return;
+                Volatile.Write(ref _window, window);
+                if (_stop.IsCancellationRequested) return;
+                _icon = MakeIcon();
+                if (_icon == 0) return;
+                _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
+                AddIcon(window);
+                while (GetMessageW(out var message, 0, 0, 0) > 0)
+                {
+                    TranslateMessage(ref message);
+                    DispatchMessageW(ref message);
+                }
+            }
+            catch (Exception error) when (error is ExternalException or InvalidOperationException) { }
+            finally
+            {
+                Volatile.Write(ref _window, 0);
+                if (_added)
+                {
+                    var data = IconData(window);
+                    Shell_NotifyIconW(NimDelete, ref data);
+                }
+                if (_icon != 0) DestroyIcon(_icon);
+                if (window != 0) DestroyWindow(window);
+                if (registered) UnregisterClassW(name, instance);
+                GC.KeepAlive(_procedure);
+            }
+        }
+
+        private NotifyIconData IconData(nint window) => new()
+        {
+            Size = (uint)Marshal.SizeOf<NotifyIconData>(), Window = window, Id = 1, Callback = TrayMessage,
+            Icon = _icon, Tip = AppName + (_app.ScheduleEnabled ? " · 自动抢座已开启" : " · 自动抢座已暂停"),
+            Info = "", InfoTitle = ""
+        };
+
+        private void AddIcon(nint window)
+        {
+            var data = IconData(window);
+            data.Flags = 0x1 | 0x2 | 0x4;
+            _added = Shell_NotifyIconW(NimAdd, ref data);
+        }
+
+        private nint WindowProc(nint window, uint message, nuint wParam, nint lParam)
+        {
+            try
+            {
+                if (message == CloseMessage)
+                {
+                    EndMenu();
+                    PostQuitMessage(0);
+                    return 0;
+                }
+                if (message == TrayMessage)
+                {
+                    if ((uint)lParam == 0x0205) ShowMenu(window);
+                    else if ((uint)lParam == 0x0203) RunCommand(1);
+                    return 0;
+                }
+                if (message == _taskbarCreated && message != 0) { AddIcon(window); return 0; }
+                if (message is StateMessage or BalloonMessage)
+                {
+                    var data = IconData(window);
+                    data.Flags = message == StateMessage ? 0x4u : NifInfo;
+                    if (message == BalloonMessage)
+                    {
+                        var text = Volatile.Read(ref _balloon) ?? "";
+                        data.Info = text[..Math.Min(text.Length, 255)];
+                        data.InfoTitle = AppName;
+                        data.InfoFlags = 1;
+                    }
+                    Shell_NotifyIconW(NimModify, ref data);
+                    return 0;
+                }
+            }
+            catch (Exception) { /* Keep managed errors from escaping the native callback. */ }
+            return DefWindowProcW(window, message, wParam, lParam);
+        }
+
+        private void ShowMenu(nint window)
+        {
+            var menu = CreatePopupMenu();
+            if (menu == 0) return;
+            try
+            {
+                var action = _app.TrayAction;
+                AppendMenuW(menu, 0, 1, "打开河大座位助手");
+                AppendMenuW(menu, 0, 2, "查看当前座位");
+                AppendMenuW(menu, action is null ? 0x1u : 0u, 3, action == "back" ? "回到座位" : "一键暂离");
+                AppendMenuW(menu, 0, 4, _app.ScheduleEnabled ? "暂停自动抢座" : "开启每天自动抢座");
+                AppendMenuW(menu, 0x800, 0, null);
+                AppendMenuW(menu, 0, 5, "彻底退出");
+                if (!GetCursorPos(out var point)) return;
+                SetForegroundWindow(window);
+                var command = TrackPopupMenuEx(menu, 0x0100 | 0x0002, point.X, point.Y, window, 0);
+                PostMessageW(window, 0, 0, 0);
+                if (command != 0) RunCommand(command);
+            }
+            finally { DestroyMenu(menu); }
+        }
+
+        private void RunCommand(uint command) => _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (command is 1 or 2) _focus();
+                else if (command == 5) _exit();
+                else if (command == 3)
+                    await _app.ExecuteAsync(token => _app.TrayAction is { } action
+                        ? _app.SeatActionAsync(action, "today", token) : Task.FromResult<object>(new { }), _stop.Token);
+                else if (command == 4)
+                    await _app.ExecuteAsync(token => _app.ToggleAsync(!_app.ScheduleEnabled, token), _stop.Token);
+            }
+            catch (Exception error) when (!_stop.IsCancellationRequested) { Notify(AppController.ErrorText(error)); }
+            catch (Exception) { }
+        });
+
+        public void Dispose()
+        {
+            _app.Changed -= Update;
+            _app.BookingNotice -= Notify;
+            _stop.Cancel();
+            var window = Volatile.Read(ref _window);
+            if (window != 0) PostMessageW(window, CloseMessage, 0, 0);
+            if (_thread.IsAlive) _thread.Join(800);
+        }
+    }
+
+    private static nint MakeIcon()
+    {
+        const int side = 32;
+        var info = new BitmapInfo { Size = (uint)Marshal.SizeOf<BitmapInfo>(), Width = side, Height = -side, Planes = 1, Bits = 32 };
+        var color = CreateDIBSection(0, ref info, 0, out var bits, 0, 0);
+        if (color == 0) return 0;
+        var mask = CreateBitmap(side, side, 1, 1, new byte[side * 4]);
+        try
+        {
+            var image = new int[side * side];
+            for (var y = 0; y < side; y++)
+            for (var x = 0; x < side; x++)
+            {
+                var dx = x - 15.5;
+                var dy = y - 15.5;
+                if (dx * dx + dy * dy > 15.5 * 15.5) continue;
+                var chair = x is >= 11 and <= 20 && y is >= 8 and <= 16
+                    || x is >= 8 and <= 23 && y is >= 17 and <= 20
+                    || (x is >= 9 and <= 11 or >= 20 and <= 22) && y is >= 21 and <= 24;
+                image[y * side + x] = unchecked((int)(chair ? 0xFFFFFFFF : 0xFF245AB4));
+            }
+            Marshal.Copy(image, 0, bits, image.Length);
+            var icon = new IconInfo { IsIcon = 1, Mask = mask, Color = color };
+            return mask == 0 ? 0 : CreateIconIndirect(ref icon);
+        }
+        finally
+        {
+            if (mask != 0) DeleteObject(mask);
+            DeleteObject(color);
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate nint WindowProcedure(nint window, uint message, nuint wParam, nint lParam);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WindowClass
+    {
+        public uint Size, Style;
+        public WindowProcedure Procedure;
+        public int ClassExtra, WindowExtra;
+        public nint Instance, Icon, Cursor, Background;
+        public string? MenuName;
+        public string ClassName;
+        public nint SmallIcon;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NotifyIconData
+    {
+        public uint Size;
+        public nint Window;
+        public uint Id, Flags, Callback;
+        public nint Icon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Tip;
+        public uint State, StateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string Info;
+        public uint Timeout;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string InfoTitle;
+        public uint InfoFlags;
+        public Guid Guid;
+        public nint BalloonIcon;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Message
+    {
+        public nint Window;
+        public uint Id;
+        public nuint WParam;
+        public nint LParam;
+        public uint Time;
+        public Point Point;
+        public uint Private;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IconInfo { public int IsIcon; public uint X, Y; public nint Mask, Color; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfo
+    {
+        public uint Size;
+        public int Width, Height;
+        public ushort Planes, Bits;
+        public uint Compression, ImageSize;
+        public int XPixels, YPixels;
+        public uint ColorsUsed, ImportantColors;
+    }
+
+    [DllImport("kernel32.dll")] private static extern bool AttachConsole(uint processId);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint GetModuleHandleW(string? module);
+    [DllImport("user32.dll")] private static extern nint GetShellWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int MessageBoxW(nint owner, string text, string caption, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern ushort RegisterClassExW(ref WindowClass type);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool UnregisterClassW(string name, nint instance);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint CreateWindowExW(uint extra, string type, string title, uint style,
+        int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern nint DefWindowProcW(nint window, uint message, nuint wParam, nint lParam);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern int GetMessageW(out Message message, nint window, uint first, uint last);
+    [DllImport("user32.dll")] private static extern bool TranslateMessage(ref Message message);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern nint DispatchMessageW(ref Message message);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern bool PostMessageW(nint window, uint message, nuint wParam, nint lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern uint RegisterWindowMessageW(string name);
+    [DllImport("user32.dll")] private static extern bool DestroyWindow(nint window);
+    [DllImport("user32.dll")] private static extern void PostQuitMessage(int code);
+    [DllImport("user32.dll")] private static extern nint CreatePopupMenu();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool AppendMenuW(nint menu, uint flags, nuint item, string? label);
+    [DllImport("user32.dll")] private static extern uint TrackPopupMenuEx(nint menu, uint flags, int x, int y, nint window, nint parameters);
+    [DllImport("user32.dll")] private static extern bool DestroyMenu(nint menu);
+    [DllImport("user32.dll")] private static extern bool EndMenu();
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern nint CreateIconIndirect(ref IconInfo icon);
+    [DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool Shell_NotifyIconW(uint action, ref NotifyIconData data);
+    [DllImport("gdi32.dll")] private static extern nint CreateDIBSection(nint dc, ref BitmapInfo info, uint usage, out nint bits, nint section, uint offset);
+    [DllImport("gdi32.dll")] private static extern nint CreateBitmap(int width, int height, uint planes, uint depth, byte[] bits);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);
+}
