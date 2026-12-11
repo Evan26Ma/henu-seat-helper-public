@@ -301,7 +301,7 @@ public static class WindowsIntegration
                 if (window == 0) return;
                 Volatile.Write(ref _window, window);
                 if (_stop.IsCancellationRequested) return;
-                _icon = MakeIcon();
+                _icon = MakeIcon(instance);
                 if (_icon == 0) return;
                 _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
                 AddIcon(window);
@@ -426,9 +426,12 @@ public static class WindowsIntegration
         }
     }
 
-    private static nint MakeIcon()
+    private static nint MakeIcon(nint instance)
     {
         const int side = 32;
+        var embedded = instance != 0 ? LoadImageW(instance, 32512, 1, side, side, 0) : 0;
+        if (embedded != 0) return embedded;
+
         var info = new BitmapInfo { Size = (uint)Marshal.SizeOf<BitmapInfo>(), Width = side, Height = -side, Planes = 1, Bits = 32 };
         var color = CreateDIBSection(0, ref info, 0, out var bits, 0, 0);
         if (color == 0) return 0;
@@ -436,16 +439,24 @@ public static class WindowsIntegration
         try
         {
             var image = new int[side * side];
+            const int forest = unchecked((int)0xFF23352E);
+            const int mint = unchecked((int)0xFFD5E6CB);
+            const int gold = unchecked((int)0xFFF3D478);
             for (var y = 0; y < side; y++)
             for (var x = 0; x < side; x++)
             {
-                var dx = x - 15.5;
-                var dy = y - 15.5;
-                if (dx * dx + dy * dy > 15.5 * 15.5) continue;
-                var chair = x is >= 11 and <= 20 && y is >= 8 and <= 16
-                    || x is >= 8 and <= 23 && y is >= 17 and <= 20
-                    || (x is >= 9 and <= 11 or >= 20 and <= 22) && y is >= 21 and <= 24;
-                image[y * side + x] = unchecked((int)(chair ? 0xFFFFFFFF : 0xFF245AB4));
+                var inBadge = x is >= 2 and <= 27 && y is >= 2 and <= 27
+                    && !(x is 2 or 27 && y is 2 or 27);
+                var inBacking = !inBadge && x is >= 4 and <= 29 && y is >= 4 and <= 29
+                    && !(x is 4 or 29 && y is 4 or 29);
+                if (inBacking) { image[y * side + x] = forest; continue; }
+                if (!inBadge) continue;
+
+                var border = x is 2 or 27 || y is 2 or 27;
+                var hColumns = (x is 8 or 10 or 12 or 17 or 19 or 21) && y is >= 7 and <= 22;
+                var deskLine = y is 14 or 15 && x is >= 12 and <= 17;
+                var goldBar = y is 17 or 18 && x is >= 13 and <= 16;
+                image[y * side + x] = border || hColumns || deskLine ? forest : goldBar ? gold : mint;
             }
             Marshal.Copy(image, 0, bits, image.Length);
             var icon = new IconInfo { IsIcon = 1, Mask = mask, Color = color };
@@ -541,6 +552,7 @@ public static class WindowsIntegration
     [DllImport("user32.dll")] private static extern bool EndMenu();
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern nint LoadImageW(nint instance, nint name, uint type, int cx, int cy, uint load);
     [DllImport("user32.dll", ExactSpelling = true)] private static extern nint CreateIconIndirect(ref IconInfo icon);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern bool Shell_NotifyIconW(uint action, ref NotifyIconData data);
