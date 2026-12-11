@@ -30,6 +30,8 @@ internal static class UiServerTests
             }) Check.True(markup.Contains(term, StringComparison.Ordinal), $"缺少界面文案 {term}");
             Check.True(markup.Contains("id=\"guide-open\"", StringComparison.Ordinal));
             Check.True(markup.Contains("id=\"guide-modal\"", StringComparison.Ordinal));
+            Check.True(markup.Contains("id=\"advanced-tools\"", StringComparison.Ordinal));
+            Check.True(markup.Contains("id=\"target-summary\"", StringComparison.Ordinal));
             const string jargon = @"\b(?:Playwright|DOM|SPA|Token|Cookie|DPAPI|AES|HTTP|API|JSON|URL|spaceId|dryRun|headless|storageState|sessionStorage|Localhost)\b";
             var visible = Regex.Replace(markup, """(?is)<style>.*?</style>|<[^>]+>""", " ");
             Check.True(!Regex.IsMatch(visible, jargon, RegexOptions.IgnoreCase));

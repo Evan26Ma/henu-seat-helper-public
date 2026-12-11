@@ -274,20 +274,18 @@
     max-height: calc(100dvh - 16px);
     margin: 0;
   }
-  #account-section, details { border-top: 1px solid var(--line); }
-  #account-section { padding-top: 12px; }
+  #settings .settings-group, details { border-top: 1px solid var(--line); }
+  #settings .settings-group { padding-top: 12px; }
+  #settings .settings-group > h3 { margin: 0; }
   #relogin { flex: 1 1 auto; }
   #logout { flex: none; }
   summary { min-height: 48px; padding-block: 12px; font-weight: 750; cursor: pointer; }
   details[open] { padding-bottom: 6px; }
+  #advanced-tools details { padding-inline-start: 12px; }
   .records { margin: 0; padding-inline-start: 1.5rem; }
   .records li + li { margin-top: 8px; }
   .records time { display: block; color: var(--muted); font-size: .9375rem; }
   .footer { margin-top: 28px; padding-block: 12px; border-top: 1px solid var(--line); }
-  .footer .row { flex-wrap: wrap; justify-content: space-between; }
-  #tray-note { flex: 1 1 20rem; }
-  #source-modal { width: min(820px, calc(100% - 28px)); }
-  .blueprint { display: block; width: 100%; height: auto; }
 
   #guide-modal { width: min(820px, calc(100% - 28px)); padding: 18px 20px; }
   .guide-diagram {
@@ -485,12 +483,7 @@
       </div>
     </section>
   </section>
-  <footer class="footer note">
-    <div class="row">
-      <p id="tray-note" hidden>点右上角关闭窗口后，助手会缩小到电脑右下角托盘继续待命，不会影响定时抢座。</p>
-      <button id="source-open" class="quiet" type="button">查看图形原稿</button>
-    </div>
-  </footer>
+  <footer id="tray-note" class="footer note" hidden>点右上角关闭窗口后，助手会缩小到电脑右下角托盘继续待命，不会影响定时抢座。</footer>
 </main>
 
 <dialog id="settings" aria-labelledby="settings-title">
@@ -500,40 +493,51 @@
       <button id="settings-close" class="quiet" type="button">关闭</button>
     </div>
     <p id="settings-note" role="status" hidden></p>
-    <section id="account-section" class="compact" aria-label="当前账号">
+    <section id="account-section" class="compact settings-group" aria-labelledby="account-title">
+      <h3 id="account-title">我的账号</h3>
       <p id="account-status" class="note"></p>
-      <p class="note">提示：在手机或网页端同时登录后提示需重登属正常现象；使用学号登录时，助手每次操作前都会自动重新登录。</p>
+      <p class="note">在手机或网页端登录后可能需要重新登录，使用学号登录时助手会在操作前自动登录。</p>
       <div class="row">
         <button id="relogin" class="quiet" type="button">重新登录 / 更换账号</button>
         <button id="logout" class="danger" type="button" disabled>退出登录</button>
       </div>
     </section>
-    <button id="practice" type="button">试运行演练一下（只走一遍流程，不会真的约座）</button>
-    <button id="edit-target" type="button">修改目标阅览室和座位</button>
-    <button id="restart" type="button">重新运行新手向导</button>
-    <details>
-      <summary>多组备选与禁选座位</summary>
-      <div class="stack">
-        <label class="check"><input type="checkbox" id="tiered">按顺序抢多组备选座位</label>
-        <label class="field">每行一组座位号，用空格隔开<textarea id="tiers" maxlength="1200" placeholder="例如第一行填 011 012"></textarea></label>
-        <label class="field">不想坐的座位号<input id="banned" maxlength="600" placeholder="例如 015 016"></label>
-        <button id="save-advanced" type="button">保存备选和禁选座位</button>
-      </div>
-    </details>
-    <details>
-      <summary>一键导入旧版助手设置</summary>
-      <div class="stack">
-        <label class="field">旧版助手的文件夹（可留空）<input id="legacy-path" maxlength="1024"></label>
-        <button id="import" type="button">导入旧版设置</button>
-      </div>
-    </details>
-    <div id="system-settings" class="compact">
+    <section id="target-section" class="compact settings-group" aria-labelledby="target-title">
+      <h3 id="target-title">座位与时间</h3>
+      <p id="target-summary" class="note"></p>
+      <button id="edit-target" type="button">修改座位和时间</button>
+    </section>
+    <section id="system-settings" class="compact settings-group" aria-labelledby="system-title">
+      <h3 id="system-title">电脑启动设置</h3>
       <label class="check"><input id="autostart" type="checkbox" role="switch">开机自动启动</label>
       <button id="shortcut" type="button">在桌面创建快捷图标</button>
-    </div>
-    <details><summary>最近运行记录</summary><ol class="records" id="records"></ol></details>
-    <button id="speed" class="primary" type="button">一键速度体检</button>
-    <div id="speed-result" class="compact" role="status" hidden></div>
+    </section>
+    <details id="advanced-tools">
+      <summary>高级功能与记录（一般不用点）</summary>
+      <div class="stack">
+        <button id="practice" type="button">演练一遍（只试跑，不真约座）</button>
+        <button id="speed" class="primary" type="button">一键速度体检</button>
+        <div id="speed-result" class="compact" role="status" hidden></div>
+        <button id="restart" type="button">重新运行新手向导</button>
+        <details>
+          <summary>多组备选与禁选座位</summary>
+          <div class="stack">
+            <label class="check"><input type="checkbox" id="tiered">按顺序抢多组备选座位</label>
+            <label class="field">每行一组座位号，用空格隔开<textarea id="tiers" maxlength="1200" placeholder="例如第一行填 011 012"></textarea></label>
+            <label class="field">不想坐的座位号<input id="banned" maxlength="600" placeholder="例如 015 016"></label>
+            <button id="save-advanced" type="button" disabled>保存备选和禁选座位</button>
+          </div>
+        </details>
+        <details>
+          <summary>导入旧版助手设置</summary>
+          <div class="stack">
+            <label class="field">旧版助手的文件夹（可留空）<input id="legacy-path" maxlength="1024"></label>
+            <button id="import" type="button">导入旧版设置</button>
+          </div>
+        </details>
+        <details><summary>最近运行记录</summary><ol class="records" id="records"></ol></details>
+      </div>
+    </details>
   </div>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
@@ -545,35 +549,6 @@
       <button value="yes" class="danger" id="confirm-yes">确认退座</button>
     </div>
   </form>
-</dialog>
-<dialog id="source-modal" aria-labelledby="source-title">
-  <div class="stack">
-    <div class="heading">
-      <h2 id="source-title">图形原稿</h2>
-      <button id="source-close" class="quiet" type="button" autofocus>关闭</button>
-    </div>
-    <svg class="blueprint" viewBox="0 0 900 342" role="img" aria-labelledby="blueprint-title">
-      <title id="blueprint-title">座位情况、帮我抢个座和每天自动抢座的 H 字形图纸</title>
-      <defs>
-        <pattern id="blueprint-grid" width="15" height="15" patternUnits="userSpaceOnUse">
-          <path d="M15 0H0V15" fill="none" stroke="#b4bfac" stroke-width="1"/>
-        </pattern>
-      </defs>
-      <path fill="#f0f3e8" d="M0 0H900V342H0Z"/>
-      <path fill="url(#blueprint-grid)" d="M0 0H900V342H0Z"/>
-      <path d="M300 0V342M600 0V342M0 150H900" fill="none" stroke="#788775" stroke-dasharray="5 5"/>
-      <path d="M15 36V15H36M864 15H885V36M15 267V288H36M864 288H885V267"
-        fill="none" stroke="#23352e" stroke-width="2"/>
-      <use href="#h-status"/>
-      <use href="#h-book" x="300"/>
-      <use href="#h-schedule" x="600"/>
-      <g fill="#23352e" font-size="18" text-anchor="middle">
-        <text x="150" y="321">座位情况</text>
-        <text x="450" y="321">帮我抢个座</text>
-        <text x="750" y="321">每天自动抢座</text>
-      </g>
-    </svg>
-  </div>
 </dialog>
 <dialog id="guide-modal" aria-labelledby="guide-title">
   <div class="stack">
@@ -642,7 +617,7 @@ const make = (tag, content, className) => {
   return element;
 };
 const settings = byId('settings'), confirmBox = byId('confirm'), home = byId('home');
-const sourceModal = byId('source-modal'), openAt = byId('open-at');
+const openAt = byId('open-at');
 const guideModal = byId('guide-modal');
 const guideSeenKey = 'henu_seat_guide_seen_v1';
 const strategyOptions = [...byId('choose-step').querySelectorAll('input[name="strategy"]')];
@@ -664,7 +639,7 @@ function hasSeenGuide() {
   return false;
 }
 function openGuide() {
-  if (!guideModal.open && !settings.open && !confirmBox.open && !sourceModal.open) {
+  if (!guideModal.open && !settings.open && !confirmBox.open) {
     guideModal.showModal();
     guideChecked = true;
     guideModal.scrollTop = 0;
@@ -797,6 +772,26 @@ function renderState() {
   byId('autostart').checked = state.autoStart;
   byId('edit-target').disabled = !state.signedIn;
   byId('practice').disabled = state.needsOnboarding;
+  {
+    const config = state.config;
+    const hasRoom = Boolean(config?.areaId || config?.areaName);
+    byId('save-advanced').disabled = !hasRoom;
+
+    let summary = '尚未设置目标座位。';
+    if (hasRoom) {
+      const preference = config.seatPreference;
+      let seatLabel = '按偏好选座';
+      if (preference.mode === 'tiered') {
+        seatLabel = preference.tiers[0]?.join('、') || '多组备选';
+      } else if (preference.mode === 'any') {
+        seatLabel = '任意空位';
+      } else if (preference.seatNumbers.length) {
+        seatLabel = preference.seatNumbers.join('、') + ' 号座';
+      }
+      summary = `当前目标：${config.areaName || '已选阅览室'} · ${seatLabel} · 每天 ${bookingTime(config.openAt)}`;
+    }
+    byId('target-summary').textContent = summary;
+  }
   byId('account-status').textContent = state.account
     ? ('当前账号：' + (state.account.webOnly ? '网页登录 ' : '学号 ') + state.account.username)
     : '当前尚未登录账号。';
@@ -950,7 +945,14 @@ async function loadAreas() {
       byId('campuses').append(button);
     }
     drawRooms();
-  } catch (error) { if (ticket === mapRequest) byId('area-message').textContent = error.message; }
+  } catch (error) {
+    if (ticket === mapRequest) {
+      const message = error.message;
+      byId('area-message').textContent = draft.dateChoice === 'tomorrow' && message?.includes('明天')
+        ? message + '（可先点上方「今天」查看和选座）'
+        : message;
+    }
+  }
 }
 function drawRooms() {
   const listing = byId('rooms'), rooms = roomList.filter(room => !campus || room.campusName === campus);
@@ -1084,11 +1086,11 @@ click('settings-open', () => {
   byId('tiers').value = preference.tiers.map(tier => tier.join(' ')).join('\n');
   byId('banned').value = preference.bannedSeatNos.join(' ');
   byId('settings-note').hidden = true;
+  byId('advanced-tools').open = false;
+  byId('speed-result').hidden = true;
   settings.showModal();
 });
 click('settings-close', () => settings.close());
-click('source-open', () => sourceModal.showModal());
-click('source-close', () => sourceModal.close());
 click('guide-open', openGuide);
 click('guide-close', () => guideModal.close());
 click('guide-ok', () => guideModal.close());
@@ -1231,7 +1233,7 @@ function initLineField() {
   const spring = 145, damping = 19;
   const detectionSize = 7, detectionDensity = 144, detectionContrast = 24;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const dialogs = [settings, confirmBox, sourceModal, guideModal];
+  const dialogs = [settings, confirmBox, guideModal];
   let sampleCount = 0, frameCount = 0, frame = null, previousTime = 0;
   let resolution;
 

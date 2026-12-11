@@ -51,42 +51,46 @@ public sealed class EdgeCdpLoginFallback(string profileRoot, string? sessionPath
             using var cdp = new CdpConnection();
             await cdp.ConnectAsync(await WaitForTargetAsync(http, debugger, process, token), token);
 
-            var expectedOrigin = JsonSerializer.Serialize(service.GetLeftPart(UriPartial.Authority));
-            var expectedPath = JsonSerializer.Serialize(landingPath);
-            var expression = $$"""
-                location.origin === {{expectedOrigin}} && location.pathname.startsWith({{expectedPath}})
-                ? ({url:location.href,token:sessionStorage.getItem('token'),userInfo:sessionStorage.getItem('UserInfo')})
-                : null
-                """;
-            SavedSession? session = null;
-            while (!process.HasExited)
+            try
             {
-                var result = await cdp.CallAsync("Runtime.evaluate", new
+                var expectedOrigin = JsonSerializer.Serialize(service.GetLeftPart(UriPartial.Authority));
+                var expectedPath = JsonSerializer.Serialize(landingPath);
+                var expression = $$"""
+                    location.origin === {{expectedOrigin}} && location.pathname.startsWith({{expectedPath}})
+                    ? ({url:location.href,token:sessionStorage.getItem('token'),userInfo:sessionStorage.getItem('UserInfo')})
+                    : null
+                    """;
+                while (!token.IsCancellationRequested)
                 {
-                    expression,
-                    returnByValue = true
-                }, token, allowError: true);
-                var storage = result.Get("result").Get("value");
-                if (Uri.TryCreate(storage.Text("url"), UriKind.Absolute, out var current)
-                    && CasAuthClient.SameOrigin(current, service)
-                    && current.AbsolutePath.StartsWith(landingPath, StringComparison.Ordinal)
-                    && storage.Text("token") is { Length: > 0 } sessionToken)
-                {
-                    var cookies = await cdp.CallAsync("Network.getAllCookies", new { }, token);
-                    session = new(sessionToken, ReadCookies(cookies.Get("cookies"), service),
-                        storage.Text("userInfo") is { Length: > 0 } info ? info : null, DateTimeOffset.UtcNow);
-                    break;
+                    var result = await cdp.CallAsync("Runtime.evaluate", new
+                    {
+                        expression,
+                        returnByValue = true
+                    }, token, allowError: true);
+                    var storage = result.Get("result").Get("value");
+                    if (Uri.TryCreate(storage.Text("url"), UriKind.Absolute, out var current)
+                        && CasAuthClient.SameOrigin(current, service)
+                        && current.AbsolutePath.StartsWith(landingPath, StringComparison.Ordinal)
+                        && storage.Text("token") is { Length: > 0 } sessionToken)
+                    {
+                        var cookies = await cdp.CallAsync("Network.getAllCookies", new { }, token);
+                        var session = new SavedSession(sessionToken, ReadCookies(cookies.Get("cookies"), service),
+                            storage.Text("userInfo") is { Length: > 0 } info ? info : null, DateTimeOffset.UtcNow);
+                        if (sessionPath is not null) await SecureStore.SaveSessionAsync(sessionPath, session, token);
+                        return session;
+                    }
+                    await Task.Delay(400, token);
                 }
-                await Task.Delay(400, token);
+
+                throw new OperationCanceledException(token);
             }
-
-            if (session is null) throw new HenuException(ErrorKind.BrowserFailed);
-            if (sessionPath is not null) await SecureStore.SaveSessionAsync(sessionPath, session, token);
-
-            using var closeDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            try { await cdp.CallAsync("Browser.close", new { }, closeDeadline.Token); }
-            catch (Exception error) when (error is WebSocketException or OperationCanceledException or HenuException) { }
-            return session;
+            finally
+            {
+                using var closeDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                try { await cdp.CallAsync("Browser.close", new { }, closeDeadline.Token); }
+                catch (Exception error) when (error is WebSocketException or OperationCanceledException
+                    or HenuException or InvalidOperationException or IOException or JsonException) { }
+            }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -120,22 +124,45 @@ public sealed class EdgeCdpLoginFallback(string profileRoot, string? sessionPath
 
     private static async Task<Uri> WaitForTargetAsync(HttpClient http, Uri debugger, Process process, CancellationToken token)
     {
-        while (!process.HasExited)
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(20));
+        var discoveryToken = deadline.Token;
+        var targets = new Uri(debugger, "/json/list");
+        while (true)
         {
+            discoveryToken.ThrowIfCancellationRequested();
+            if (process.HasExited && process.ExitCode != 0)
+                throw new HenuException(ErrorKind.BrowserFailed);
+
             try
             {
-                using var document = JsonDocument.Parse(await http.GetStringAsync(new Uri(debugger, "/json/list"), token));
-                foreach (var page in document.RootElement.Items())
-                    if (page.Text("type") == "page"
-                        && Uri.TryCreate(page.Text("webSocketDebuggerUrl"), UriKind.Absolute, out var target)
-                        && target.Scheme == "ws" && target.Host == "127.0.0.1" && target.Port == debugger.Port)
-                        return target;
+                using var document = JsonDocument.Parse(await http.GetStringAsync(targets, discoveryToken));
+                if (SelectDebugTarget(document.RootElement, debugger.Port) is { } target)
+                    return target;
             }
             catch (HttpRequestException) { }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
-            await Task.Delay(250, token);
+            catch (OperationCanceledException) when (!discoveryToken.IsCancellationRequested) { }
+            await Task.Delay(250, discoveryToken);
         }
-        throw new HenuException(ErrorKind.BrowserFailed);
+    }
+
+    internal static Uri? SelectDebugTarget(JsonElement pages, int port)
+    {
+        var socketPrefix = $"ws://127.0.0.1:{port}/";
+        foreach (var page in pages.Items())
+        {
+            var url = page.Text("url");
+            if (page.Text("type") == "page"
+                && (url?.StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true
+                    || url?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) == true)
+                && page.Text("webSocketDebuggerUrl") is { } socketUrl
+                && socketUrl.StartsWith(socketPrefix, StringComparison.OrdinalIgnoreCase)
+                && Uri.TryCreate(socketUrl, UriKind.Absolute, out var target)
+                && target.AbsolutePath.Length > 1)
+                return target;
+        }
+
+        return null;
     }
 
     private static List<SavedCookie> ReadCookies(JsonElement values, Uri service)

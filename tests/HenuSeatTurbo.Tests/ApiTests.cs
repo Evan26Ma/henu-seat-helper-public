@@ -16,6 +16,7 @@ internal sealed class SchoolMock : IAsyncDisposable
     public string ConfirmMode { get; init; } = "success";
     public string Mismatch { get; init; } = "seat";
     public bool EmptyTips { get; set; }
+    public bool UseSegmentReservation { get; init; }
     public DateOnly Day => Today.AddDays(1);
     public string DayText => Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -99,8 +100,16 @@ internal sealed class SchoolMock : IAsyncDisposable
             case "/v4/space/signin":
             case "/v4/space/checkout":
             case "/v4/space/cancel":
-                using (var clear = Decrypt(payload))
+                if (path == "/v4/space/cancel")
+                {
+                    Check.True(!payload.TryGetProperty("aesjson", out _));
+                    Check.Equal("sub", payload.GetProperty("id").GetString());
+                }
+                else
+                {
+                    using var clear = Decrypt(payload);
                     Check.Equal("sub", clear.RootElement.GetProperty("id").GetString());
+                }
                 lock (_gate)
                 {
                     _action = path;
@@ -129,7 +138,8 @@ internal sealed class SchoolMock : IAsyncDisposable
         {
             id = "sub", no = mismatch == "seat" ? "10" : "09", space_id = "S",
             area_id = mismatch == "area" ? "B" : "A", nameMerge = "阅览室",
-            beginTime = day + (mismatch == "time" ? " 10:00:00" : " 08:00:00"), endTime = day + " 23:00:00",
+            beginTime = day + (mismatch == "time" ? " 10:00:00" : " 08:00:00"),
+            endTime = day + (UseSegmentReservation ? " 22:59:59" : " 23:00:00"),
             flag_out = _state == "in-use" ? 1 : 0, flag_leave = _state == "away" ? 1 : 0,
             seat_tips_zh = _state == "away" && !EmptyTips ? $"请 {DayText} 20:21 之前签到" : ""
         };
@@ -157,14 +167,32 @@ internal static class ApiTests
 
     public static async Task BookAndVerify()
     {
-        await using var school = new SchoolMock();
+        await VerifyBooking(useSegment: false);
+        await VerifyBooking(useSegment: true);
+    }
+
+    private static async Task VerifyBooking(bool useSegment)
+    {
+        await using var school = new SchoolMock { UseSegmentReservation = useSegment };
         using var client = school.Connect();
-        var seats = await client.GetSeatsAsync("A", Timing(school));
+        var timing = Timing(school);
+        var seats = await client.GetSeatsAsync("A", timing);
         Check.Equal(1, seats.Count(seat => seat.IsAvailable));
-        var result = await client.SubmitSeatConfirmAsync("A", seats[0], Timing(school));
+
+        if (useSegment)
+            timing = timing with { Segment = "1758671", SegmentStart = "08:00", SegmentEnd = "23:00" };
+
+        var result = await client.SubmitSeatConfirmAsync("A", seats[0], timing);
         Check.Equal(BookingStatus.Success, result.Status);
         Check.Equal(school.Day, result.Reservation?.Day);
         Check.True(school.Calls.TakeLast(3).SequenceEqual([Subscribe, Confirm, Subscribe]));
+
+        if (useSegment)
+        {
+            Check.Equal("", result.Reservation?.Segment);
+            Check.Equal("08:00", result.Reservation?.StartTime);
+            Check.Equal("22:59", result.Reservation?.EndTime);
+        }
     }
 
     public static async Task ExistingAndConcurrent()

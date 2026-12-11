@@ -28,53 +28,131 @@ public static class WindowsIntegration
 
     public static void ShowStartupError(string message) => MessageBoxW(0, message, AppName, 0x10);
 
-    public static void OpenAppWindow(string url, string edgeDataDir)
+    public static void OpenBrowser(string url, string? profileRoot = null)
     {
-        var edge = OperatingSystem.IsWindows() ? EdgeCdpLoginFallback.FindEdge() : null;
-        if (edge is not null)
-        {
-            Directory.CreateDirectory(edgeDataDir);
-            foreach (var relativePath in new[]
-            {
-                "GPUCache", "GPUPersistentCache", "ShaderCache", "GrShaderCache",
-                Path.Combine("Default", "GPUCache"), Path.Combine("Crashpad", "reports")
-            })
-            {
-                var cachePath = Path.Combine(edgeDataDir, relativePath);
-                try
-                {
-                    if (Directory.Exists(cachePath)) Directory.Delete(cachePath, recursive: true);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
+        _ = profileRoot;
+        if (!OperatingSystem.IsWindows()) return;
 
-            var tempDir = Path.Combine(edgeDataDir, "tmp");
-            Directory.CreateDirectory(tempDir);
-            var start = new ProcessStartInfo(edge) { UseShellExecute = false };
-            start.Environment["TEMP"] = tempDir;
-            start.Environment["TMP"] = tempDir;
-            start.ArgumentList.Add("--app=" + url);
-            start.ArgumentList.Add("--window-size=1240,860");
-            start.ArgumentList.Add("--proxy-bypass-list=127.0.0.1;localhost;<-loopback>");
-            start.ArgumentList.Add("--user-data-dir=" + edgeDataDir);
-            start.ArgumentList.Add("--no-first-run");
-            start.ArgumentList.Add("--disable-gpu");
-            start.ArgumentList.Add("--no-default-browser-check");
-            start.ArgumentList.Add("--disable-sync");
-            start.ArgumentList.Add("--disable-extensions");
-            start.ArgumentList.Add("--disable-background-networking");
-            start.ArgumentList.Add("--disable-background-mode");
-            start.ArgumentList.Add("--no-proxy-server");
-            start.ArgumentList.Add("--disable-features=msEdgeSidebarV2,msEdgeSync,msImplicitSignIn,AutoDarkModeForWebContents");
-            try
-            {
-                using var process = Process.Start(start);
-                if (process is not null) return;
-            }
-            catch (Win32Exception) { }
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            || url.Any(char.IsControl))
+        {
+            ShowStartupError("无法打开浏览器。请输入有效的 HTTP 或 HTTPS 地址。");
+            return;
         }
-        using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+
+        if (TryShellExecuteOnSta(new ProcessStartInfo(url) { UseShellExecute = true })) return;
+
+        var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (!string.IsNullOrEmpty(windowsDirectory))
+        {
+            var explorer = new ProcessStartInfo(Path.Combine(windowsDirectory, "explorer.exe"))
+            {
+                UseShellExecute = false
+            };
+            explorer.ArgumentList.Add(url);
+            if (TryStartBrowser(explorer)) return;
+        }
+
+        foreach (var executable in BrowserExecutables("chrome.exe")
+            .Concat(BrowserExecutables("msedge.exe"))
+            .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (TryStartInstalledBrowser(executable, url)) return;
+        }
+
+        ShowStartupError($"无法自动打开浏览器。请在浏览器地址栏输入以下地址。\n\n{url}");
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static IEnumerable<string?> BrowserExecutables(string fileName)
+    {
+        const string appPaths = @"Software\Microsoft\Windows\CurrentVersion\App Paths\";
+        yield return ReadRegistryString(RegistryHive.CurrentUser, appPaths + fileName, null)?.Trim().Trim('"');
+        yield return ReadRegistryString(RegistryHive.LocalMachine, appPaths + fileName, null)?.Trim().Trim('"');
+
+        if (fileName == "msedge.exe")
+        {
+            yield return EdgeCdpLoginFallback.FindEdge();
+            yield break;
+        }
+
+        foreach (var folder in new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetEnvironmentVariable("ProgramW6432")
+        })
+        {
+            if (!string.IsNullOrEmpty(folder))
+                yield return Path.Combine(folder, "Google", "Chrome", "Application", fileName);
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static string? ReadRegistryString(RegistryHive hive, string path, string? name)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+            using var key = root.OpenSubKey(path);
+            return key?.GetValue(name) as string;
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return null;
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static bool TryStartInstalledBrowser(string? executable, string url)
+    {
+        if (executable is null || !Path.IsPathFullyQualified(executable) || !File.Exists(executable))
+            return false;
+
+        // Let ArgumentList escape embedded quotes or trailing backslashes.
+        if (!url.Contains('"') && !url.EndsWith('\\')
+            && TryShellExecuteOnSta(new ProcessStartInfo(executable)
+            {
+                UseShellExecute = true,
+                Arguments = $"\"{url}\""
+            }))
+            return true;
+
+        var start = new ProcessStartInfo(executable) { UseShellExecute = false };
+        start.ArgumentList.Add(url);
+        return TryStartBrowser(start, checkExitCode: true);
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static bool TryShellExecuteOnSta(ProcessStartInfo start)
+    {
+        if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+            return TryStartBrowser(start);
+
+        var started = false;
+        var thread = new Thread(() => started = TryStartBrowser(start)) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return thread.Join(5000) && started;
+    }
+
+    private static bool TryStartBrowser(ProcessStartInfo start, bool checkExitCode = false)
+    {
+        try
+        {
+            using var process = Process.Start(start);
+            if (start.UseShellExecute) return true;
+
+            return process is not null
+                && (!checkExitCode || !process.WaitForExit(350) || process.ExitCode == 0);
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     public static bool IsAutoStartEnabled()

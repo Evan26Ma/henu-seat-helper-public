@@ -82,7 +82,7 @@ static async Task<int> RunDesktopAsync(AppArguments options, Stopwatch startup)
     void Focus()
     {
         if (!desktop || url is null) return;
-        lock (focusLock) WindowsIntegration.OpenAppWindow(url, app.EdgeDirectory);
+        lock (focusLock) WindowsIntegration.OpenBrowser(url, app.DataDirectory);
     }
 
     await using var server = new LocalUiServer(app, options.Port, Focus, desktop, startup);

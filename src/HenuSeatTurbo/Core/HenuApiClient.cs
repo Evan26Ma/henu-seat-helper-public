@@ -29,21 +29,138 @@ public sealed partial class HenuApiClient : IDisposable
         _origin = origin ?? SchoolOrigin;
         _clock = clock ?? TimeProvider.System;
         _timeout = timeout ?? TimeSpan.FromSeconds(8);
-        _http = new HttpClient(handler ?? new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            UseProxy = false,
-            AutomaticDecompression = DecompressionMethods.All,
-            KeepAlivePingDelay = TimeSpan.FromSeconds(90),
-            PooledConnectionIdleTimeout = TimeSpan.FromSeconds(90),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10)
-        })
+        _http = new HttpClient(handler ?? CreateDirectHttpHandler(configurePool: true))
         {
             Timeout = Timeout.InfiniteTimeSpan,
             DefaultRequestVersion = HttpVersion.Version20,
             DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower
         };
+    }
+
+    internal static SocketsHttpHandler CreateDirectHttpHandler(bool configurePool = false)
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            UseProxy = false,
+            AutomaticDecompression = DecompressionMethods.All,
+            ConnectCallback = static (context, token) =>
+                ConnectWithIpv4PreferenceAsync(context.DnsEndPoint, token)
+        };
+        if (configurePool)
+        {
+            handler.KeepAlivePingDelay = TimeSpan.FromSeconds(90);
+            handler.PooledConnectionIdleTimeout = TimeSpan.FromSeconds(90);
+            handler.PooledConnectionLifetime = TimeSpan.FromMinutes(10);
+        }
+        return handler;
+    }
+
+    internal static async ValueTask<System.IO.Stream> ConnectWithIpv4PreferenceAsync(
+        DnsEndPoint endPoint, CancellationToken token)
+    {
+        if (IPAddress.TryParse(endPoint.Host, out var address))
+            return await ConnectAddressesAsync([address], endPoint.Port, token).ConfigureAwait(false);
+
+        var addresses = await Dns.GetHostAddressesAsync(endPoint.Host, token).ConfigureAwait(false);
+        var ipv4 = Array.FindAll(addresses,
+            static address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
+        var ipv6 = Array.FindAll(addresses,
+            static address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6);
+        if (ipv4.Length == 0)
+            return await ConnectAddressesAsync(ipv6, endPoint.Port, token).ConfigureAwait(false);
+        if (ipv6.Length == 0)
+            return await ConnectAddressesAsync(ipv4, endPoint.Port, token).ConfigureAwait(false);
+
+        using var race = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var preferred = ConnectAddressesAsync(ipv4, endPoint.Port, race.Token);
+        Task<System.Net.Sockets.NetworkStream>? fallback = null;
+        System.Net.Sockets.NetworkStream? winner = null;
+        try
+        {
+            var delay = Task.Delay(TimeSpan.FromMilliseconds(250), race.Token);
+            await Task.WhenAny(preferred, delay).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (preferred.IsCompletedSuccessfully)
+            {
+                winner = await preferred.ConfigureAwait(false);
+                return winner;
+            }
+
+            fallback = ConnectAddressesAsync(ipv6, endPoint.Port, race.Token);
+            var first = await Task.WhenAny(preferred, fallback).ConfigureAwait(false);
+            System.Net.Sockets.NetworkStream connected;
+            try
+            {
+                connected = await first.ConfigureAwait(false);
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                var remaining = first == preferred ? fallback : preferred;
+                connected = await remaining.ConfigureAwait(false);
+            }
+
+            token.ThrowIfCancellationRequested();
+            winner = connected;
+            return winner;
+        }
+        finally
+        {
+            race.Cancel();
+            await DisposeUnusedConnectionAsync(preferred, winner).ConfigureAwait(false);
+            if (fallback is not null)
+                await DisposeUnusedConnectionAsync(fallback, winner).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<System.Net.Sockets.NetworkStream> ConnectAddressesAsync(
+        IPAddress[] addresses, int port, CancellationToken token)
+    {
+        System.Net.Sockets.SocketException? lastError = null;
+        foreach (var address in addresses)
+        {
+            token.ThrowIfCancellationRequested();
+            var socket = new System.Net.Sockets.Socket(address.AddressFamily,
+                System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+            try
+            {
+                socket.NoDelay = true;
+                await socket.ConnectAsync(address, port, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+            }
+            catch (System.Net.Sockets.SocketException error)
+            {
+                socket.Dispose();
+                lastError = error;
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        token.ThrowIfCancellationRequested();
+        throw lastError ?? new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound);
+    }
+
+    private static async Task DisposeUnusedConnectionAsync(
+        Task<System.Net.Sockets.NetworkStream> attempt, System.Net.Sockets.NetworkStream? winner)
+    {
+        System.Net.Sockets.NetworkStream stream;
+        try
+        {
+            stream = await attempt.ConfigureAwait(false);
+        }
+        catch
+        {
+            // Observe failures from attempts that were abandoned or already handled.
+            return;
+        }
+
+        if (!ReferenceEquals(stream, winner)) stream.Dispose();
     }
 
     public TimeSpan ServerClockOffset => TimeSpan.FromTicks(Interlocked.Read(ref _offsetTicks));
@@ -213,7 +330,8 @@ public sealed partial class HenuApiClient : IDisposable
         await _writeGate.WaitAsync(cancellationToken);
         try
         {
-            await SendAsync("/v4/space/" + action, JsonSerializer.Serialize(new { id }), true,
+            await SendAsync("/v4/space/" + action, JsonSerializer.Serialize(new { id }),
+                write: !string.Equals(action, "cancel", StringComparison.Ordinal),
                 Volatile.Read(ref _session), cancellationToken);
             return new(BookingStatus.Success);
         }
@@ -314,10 +432,22 @@ public sealed partial class HenuApiClient : IDisposable
         if (timing.Segment.Length > 0 && item.Segment.Length > 0)
             return item.Segment == timing.Segment
                 && (timing.SegmentStart.Length == 0 || item.StartTime == timing.SegmentStart)
-                && (timing.SegmentEnd.Length == 0 || item.EndTime == timing.SegmentEnd);
+                && (timing.SegmentEnd.Length == 0 || MatchesEndTime(item.EndTime, timing.SegmentEnd));
         var start = timing.Segment.Length > 0 ? timing.SegmentStart : timing.StartTime;
         var end = timing.Segment.Length > 0 ? timing.SegmentEnd : timing.EndTime;
-        return start.Length > 0 && end.Length > 0 && item.StartTime == start && item.EndTime == end;
+        return start.Length > 0 && end.Length > 0 && item.StartTime == start && MatchesEndTime(item.EndTime, end);
+    }
+
+    private static bool MatchesEndTime(string actualEnd, string expectedEnd)
+    {
+        if (actualEnd == expectedEnd)
+            return true;
+
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        const System.Globalization.DateTimeStyles styles = System.Globalization.DateTimeStyles.None;
+        return TimeOnly.TryParseExact(actualEnd, "HH:mm", culture, styles, out var actual)
+            && TimeOnly.TryParseExact(expectedEnd, "HH:mm", culture, styles, out var expected)
+            && actual == expected.AddMinutes(-1);
     }
 
     private static Seat ParseSeat(JsonElement item)

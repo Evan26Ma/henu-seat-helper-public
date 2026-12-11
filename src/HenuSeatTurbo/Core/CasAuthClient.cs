@@ -51,13 +51,8 @@ public sealed partial class CasAuthClient
             throw new HenuException(ErrorKind.InvalidConfiguration);
 
         var cookies = new CookieContainer();
-        using var http = new HttpClient(_handler ?? new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            UseProxy = false,
-            AutomaticDecompression = DecompressionMethods.All
-        }, disposeHandler: _handler is null)
+        using var http = new HttpClient(_handler ?? HenuApiClient.CreateDirectHttpHandler(),
+            disposeHandler: _handler is null)
         {
             Timeout = TimeSpan.FromSeconds(15)
         };

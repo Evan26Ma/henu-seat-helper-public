@@ -4,8 +4,46 @@ using System.Text.Json;
 using HenuSeatTurbo.Core;
 
 Console.OutputEncoding = Encoding.UTF8;
+static async Task AuthDebugTargetAndIpv4Loopback()
+{
+    const System.Reflection.BindingFlags internalStatic =
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+    var select = typeof(HenuSeatTurbo.Core.EdgeCdpLoginFallback).GetMethod("SelectDebugTarget", internalStatic)!;
+    using var targets = System.Text.Json.JsonDocument.Parse("""
+        [
+          {"type":"page","url":"edge://sync-confirmation-dialog/","webSocketDebuggerUrl":"ws://127.0.0.1:9222/devtools/page/dialog"},
+          {"type":"page","url":"https://ids.henu.edu.cn/","webSocketDebuggerUrl":"ws://127.0.0.1:9223/devtools/page/wrong-port"},
+          {"type":"page","url":"HTTPS://ids.henu.edu.cn/","webSocketDebuggerUrl":"ws://127.0.0.1:9222/devtools/page/cas"}
+        ]
+        """);
+    var target = (Uri?)select.Invoke(null, new object[] { targets.RootElement, 9222 });
+    Check.True(target?.AbsoluteUri == "ws://127.0.0.1:9222/devtools/page/cas");
+
+    var connect = typeof(HenuSeatTurbo.Core.HenuApiClient).GetMethod("ConnectWithIpv4PreferenceAsync", internalStatic)!;
+    var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    listener.Start();
+    try
+    {
+        using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        var endpoint = new System.Net.DnsEndPoint("localhost", port);
+        var connection = (ValueTask<System.IO.Stream>)connect.Invoke(null, new object[] { endpoint, deadline.Token })!;
+        using var stream = await connection;
+        using var accepted = await listener.AcceptTcpClientAsync(deadline.Token);
+        await stream.WriteAsync(new byte[] { 42 }, deadline.Token);
+        var received = new byte[1];
+        await accepted.GetStream().ReadExactlyAsync(received, deadline.Token);
+        Check.True(received[0] == 42);
+    }
+    finally
+    {
+        listener.Stop();
+    }
+}
+
 var tests = new (string Name, Func<Task> Test)[]
 {
+    ("调试页面筛选与 IPv4 回环连接", AuthDebugTargetAndIpv4Loopback),
     ("V4 加解密与北京时间跨天", CoreTests.V4),
     ("CAS 固定前缀和 IV", CoreTests.Cas),
     ("DPAPI 往返和 100 次性能检测", CoreTests.Dpapi),
