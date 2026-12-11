@@ -10,8 +10,8 @@
 
 | 项目 | 信息 |
 | --- | --- |
-| 下载地址 | [百度网盘永久下载链接](https://pan.baidu.com/s/1YkCT9DNCkUupboiI7seP_g?pwd=3ig4) |
-| 提取码 | `3ig4` |
+| 下载地址 | [百度网盘永久下载链接](https://pan.baidu.com/s/1BM3WvZv3djwwfxAz9ohQQw?pwd=5rqd) |
+| 提取码 | `5rqd` |
 | 成品文件名 | `座位预约助手.exe` |
 | 系统要求 | Windows x64 独立单文件，无需额外安装运行库 |
 | 文件大小 | 约 33.8 MB（35,460,897 字节） |
