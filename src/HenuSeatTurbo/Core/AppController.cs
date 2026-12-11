@@ -411,7 +411,7 @@ public sealed class AppController : IAsyncDisposable
         await StopScheduleAsync();
         try { await SaveSettingsAsync(Current with { Scheduled = enabled }, token); }
         finally { StartSchedule(); }
-        return new { ok = true, message = enabled ? "每天自动抢座已开启。" : "每天自动抢座已暂停。" };
+        return new { ok = true, message = enabled ? "每天定时预约已开启。" : "每天定时预约已暂停。" };
     }
 
     public async Task<object> AreasAsync(string choice, CancellationToken token)
@@ -533,7 +533,7 @@ public sealed class AppController : IAsyncDisposable
             Account = account, ActiveId = null, Accounts = null, Config = config,
             Scheduled = false, Onboarded = account is not null && (config.AreaId.Length > 0 || config.AreaName.Length > 0)
         }, RestoreSession(account), token);
-        return new { ok = true, message = "已导入旧版设置。请检查座位和时间，再开启每天自动抢座。" };
+        return new { ok = true, message = "已导入旧版设置。请检查座位和时间，再开启每天定时预约。" };
     }
 
     public static object SpeedCheck()

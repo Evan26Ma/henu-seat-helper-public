@@ -9,11 +9,11 @@ internal sealed class DemoSchool : HttpMessageHandler
 {
     private static readonly (string Id, string Name, string Campus)[] Rooms =
     [
-        ("south", "三层南自修区", "金明校区"),
-        ("north", "四层北自修区", "金明校区"),
-        ("east", "二层东阅览室", "明伦校区"),
-        ("corridor-2f", "二楼走廊自习区", "金明校区"),
-        ("corridor-3f", "三楼走廊自习区", "明伦校区")
+        ("south", "三层南自修区", "主馆校区"),
+        ("north", "四层北自修区", "主馆校区"),
+        ("east", "二层东阅览室", "分馆校区"),
+        ("corridor-2f", "二楼走廊自习区", "主馆校区"),
+        ("corridor-3f", "三楼走廊自习区", "分馆校区")
     ];
     private readonly object _sync = new();
     private readonly Dictionary<string, List<DemoReservation>> _accounts = new();
@@ -64,7 +64,7 @@ internal sealed class DemoSchool : HttpMessageHandler
                     }).ToArray());
                 case "/v4/space/index":
                     return Reply(new { date = new[] { today, today.AddDays(1) },
-                        premises = new[] { new { id = "km", name = "金明校区" }, new { id = "ml", name = "明伦校区" } } });
+                        premises = new[] { new { id = "main", name = "主馆校区" }, new { id = "branch", name = "分馆校区" } } });
                 case "/v4/space/pick":
                     var pickDay = WireJson.ParseDate(input.Text("date")) ?? today;
                     return Reply(new { area = Rooms.Select(item => new

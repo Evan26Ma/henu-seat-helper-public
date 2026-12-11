@@ -6,7 +6,7 @@ using System.Text.Json;
 
 internal sealed class LocalMock : IAsyncDisposable
 {
-    private readonly HttpListener _listener = new();
+    private readonly HttpListener _listener;
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentBag<Task> _requests = new();
     private readonly Task _accept;
@@ -15,13 +15,33 @@ internal sealed class LocalMock : IAsyncDisposable
     public LocalMock(Func<HttpListenerContext, CancellationToken, Task> respond)
     {
         _respond = respond;
-        using var reserver = new TcpListener(IPAddress.Loopback, 0);
-        reserver.Start();
-        var port = ((IPEndPoint)reserver.LocalEndpoint).Port;
-        reserver.Stop();
-        Origin = new Uri($"http://127.0.0.1:{port}/");
-        _listener.Prefixes.Add(Origin.AbsoluteUri);
-        _listener.Start();
+        const int maxAttempts = 6;
+        for (var attempt = 1; ; attempt++)
+        {
+            using var reserver = new TcpListener(IPAddress.Loopback, 0);
+            reserver.Start();
+            var port = ((IPEndPoint)reserver.LocalEndpoint).Port;
+            reserver.Stop();
+
+            var origin = new Uri($"http://127.0.0.1:{port}/");
+            var listener = new HttpListener();
+            listener.Prefixes.Add(origin.AbsoluteUri);
+            try
+            {
+                listener.Start();
+            }
+            catch (HttpListenerException)
+            {
+                listener.Close();
+                if (attempt == maxAttempts)
+                    throw;
+                continue;
+            }
+
+            _listener = listener;
+            Origin = origin;
+            break;
+        }
         _accept = ServeAsync();
     }
 

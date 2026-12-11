@@ -4,8 +4,46 @@ using System.Text.Json;
 using HenuSeatTurbo.Core;
 
 Console.OutputEncoding = Encoding.UTF8;
+static async Task AuthDebugTargetAndIpv4Loopback()
+{
+    const System.Reflection.BindingFlags internalStatic =
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+    var select = typeof(HenuSeatTurbo.Core.EdgeCdpLoginFallback).GetMethod("SelectDebugTarget", internalStatic)!;
+    using var targets = System.Text.Json.JsonDocument.Parse("""
+        [
+          {"type":"page","url":"edge://sync-confirmation-dialog/","webSocketDebuggerUrl":"ws://127.0.0.1:9222/devtools/page/dialog"},
+          {"type":"page","url":"https://ids.henu.edu.cn/","webSocketDebuggerUrl":"ws://127.0.0.1:9223/devtools/page/wrong-port"},
+          {"type":"page","url":"HTTPS://ids.henu.edu.cn/","webSocketDebuggerUrl":"ws://127.0.0.1:9222/devtools/page/cas"}
+        ]
+        """);
+    var target = (Uri?)select.Invoke(null, new object[] { targets.RootElement, 9222 });
+    Check.True(target?.AbsoluteUri == "ws://127.0.0.1:9222/devtools/page/cas");
+
+    var connect = typeof(HenuSeatTurbo.Core.HenuApiClient).GetMethod("ConnectWithIpv4PreferenceAsync", internalStatic)!;
+    var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    listener.Start();
+    try
+    {
+        using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        var endpoint = new System.Net.DnsEndPoint("localhost", port);
+        var connection = (ValueTask<System.IO.Stream>)connect.Invoke(null, new object[] { endpoint, deadline.Token })!;
+        using var stream = await connection;
+        using var accepted = await listener.AcceptTcpClientAsync(deadline.Token);
+        await stream.WriteAsync(new byte[] { 42 }, deadline.Token);
+        var received = new byte[1];
+        await accepted.GetStream().ReadExactlyAsync(received, deadline.Token);
+        Check.True(received[0] == 42);
+    }
+    finally
+    {
+        listener.Stop();
+    }
+}
+
 var tests = new (string Name, Func<Task> Test)[]
 {
+    ("调试页面筛选与 IPv4 回环连接", AuthDebugTargetAndIpv4Loopback),
     ("V4 加解密与北京时间跨天", CoreTests.V4),
     ("CAS 固定前缀和 IV", CoreTests.Cas),
     ("DPAPI 往返和 100 次性能检测", CoreTests.Dpapi),
@@ -15,7 +53,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("开放日期与两种预约时段", CoreTests.Timing),
     ("预约成功并逐字段核验", ApiTests.BookAndVerify),
     ("已有预约与并发不重复提交", ApiTests.ExistingAndConcurrent),
-    ("抢座失败仍查询核验", ApiTests.Taken),
+    ("预约未成功仍查询核验", ApiTests.Taken),
     ("提交超时仍核验且总共只提交一次", ApiTests.Timeout),
     ("日期、区域、座位和时段不匹配", ApiTests.Mismatched),
     ("暂离、回座、签离、取消与暂离截止", ApiTests.Actions),
@@ -30,7 +68,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("定时提交与配置版本、取消、停止", SchedulerTests.RunAndCancel),
     ("每日签离与试运行零写入", SchedulerTests.Checkout),
     ("本机速度基准指标", BenchmarkTests.LocalMetrics),
-    ("演示服务回退端口、向导、抢座、暂离和实时更新", UiServerTests.DemoWorkflow),
+    ("演示服务回退端口、向导、预约、暂离和实时更新", UiServerTests.DemoWorkflow),
     ("本地来源校验、验证码和单账号管理", UiServerTests.OriginsAndAccount)
 };
 
@@ -105,7 +143,7 @@ internal static class CoreTests
 
     public static Task Dpapi()
     {
-        const string secret = "河大Secure🔐";
+        const string secret = "SeatHelperSecure🔐";
         Check.Equal(secret, SecureStore.UnprotectHex(SecureStore.ProtectHex(secret)));
         var stopwatch = Stopwatch.StartNew();
         for (var i = 0; i < 100; i++)

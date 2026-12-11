@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="only light">
-<title>河大座位助手</title>
+<title>座位预约助手</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='5' y='5' width='33' height='33' rx='5' fill='%2323352e'/%3E%3Crect x='2' y='2' width='33' height='33' rx='5' fill='%23d5e6cb' stroke='%2323352e' stroke-width='1.5'/%3E%3Cg fill='%2323352e'%3E%3Crect x='10' y='9' width='2' height='19'/%3E%3Crect x='13' y='9' width='1.2' height='19'/%3E%3Crect x='15.2' y='9' width='1.4' height='19'/%3E%3Crect x='20.4' y='9' width='1.4' height='19'/%3E%3Crect x='22.8' y='9' width='1.2' height='19'/%3E%3Crect x='25' y='9' width='2' height='19'/%3E%3Crect x='15.2' y='17.5' width='6.6' height='1.6'/%3E%3Crect x='16' y='20' width='5' height='2.2' fill='%23f3d478'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   :root {
     color-scheme: only light;
@@ -274,20 +275,18 @@
     max-height: calc(100dvh - 16px);
     margin: 0;
   }
-  #account-section, details { border-top: 1px solid var(--line); }
-  #account-section { padding-top: 12px; }
+  #settings .settings-group, details { border-top: 1px solid var(--line); }
+  #settings .settings-group { padding-top: 12px; }
+  #settings .settings-group > h3 { margin: 0; }
   #relogin { flex: 1 1 auto; }
   #logout { flex: none; }
   summary { min-height: 48px; padding-block: 12px; font-weight: 750; cursor: pointer; }
   details[open] { padding-bottom: 6px; }
+  #advanced-tools details { padding-inline-start: 12px; }
   .records { margin: 0; padding-inline-start: 1.5rem; }
   .records li + li { margin-top: 8px; }
   .records time { display: block; color: var(--muted); font-size: .9375rem; }
   .footer { margin-top: 28px; padding-block: 12px; border-top: 1px solid var(--line); }
-  .footer .row { flex-wrap: wrap; justify-content: space-between; }
-  #tray-note { flex: 1 1 20rem; }
-  #source-modal { width: min(820px, calc(100% - 28px)); }
-  .blueprint { display: block; width: 100%; height: auto; }
 
   #guide-modal { width: min(820px, calc(100% - 28px)); padding: 18px 20px; }
   .guide-diagram {
@@ -358,11 +357,21 @@
 <main class="shell">
   <header class="utility">
     <div class="brand">
-      <svg class="brand-badge" viewBox="0 0 38 38" aria-hidden="true">
-        <rect x="1" y="1" width="36" height="36" rx="3" fill="#d5e6cb" stroke="#23352e"/>
-        <path d="M11 9h5v8l7-1V8h5v21h-5v-8l-7 1v8h-5Z" fill="#23352e"/>
+      <svg class="brand-badge" viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="5" y="5" width="33" height="33" rx="5" fill="#23352e"/>
+        <rect x="2" y="2" width="33" height="33" rx="5" fill="#d5e6cb" stroke="#23352e" stroke-width="1.5"/>
+        <g fill="#23352e">
+          <rect x="10" y="9" width="2" height="19"/>
+          <rect x="13" y="9" width="1.2" height="19"/>
+          <rect x="15.2" y="9" width="1.4" height="19"/>
+          <rect x="20.4" y="9" width="1.4" height="19"/>
+          <rect x="22.8" y="9" width="1.2" height="19"/>
+          <rect x="25" y="9" width="2" height="19"/>
+          <rect x="15.2" y="17.5" width="6.6" height="1.6"/>
+          <rect x="16" y="20" width="5" height="2.2" fill="#f3d478"/>
+        </g>
       </svg>
-      <strong>河大座位助手</strong>
+      <strong>座位预约助手</strong>
     </div>
     <div class="actions">
       <button id="guide-open" class="quiet" type="button">使用教程</button>
@@ -372,8 +381,8 @@
 
   <div class="masthead">
     <p class="eyebrow" lang="en">Identity, in lines.</p>
-    <h1>河大座位助手</h1>
-    <p>查预约、抢座，或设置每天自动抢座。</p>
+    <h1>座位预约助手</h1>
+    <p>查预约、选座预约，或设置每天定时预约。</p>
   </div>
   <p id="demo-banner" class="banner" hidden>当前为体验演示模式（不会真的向学校发请求）</p>
   <p id="notice" role="status" hidden></p>
@@ -382,7 +391,7 @@
   <section id="wizard" class="stack" aria-label="新手向导" hidden>
     <ol id="steps"><li>1 登录</li><li>2 选座</li><li>3 定时间</li></ol>
     <form id="login-form" class="note-card stack" aria-labelledby="login-title">
-      <h2 id="login-title">登录河大账号</h2>
+      <h2 id="login-title">登录校园账号</h2>
       <label class="field">学号<input id="username" autocomplete="username" maxlength="80" required></label>
       <div class="compact">
         <label class="field" for="password">密码</label>
@@ -398,7 +407,7 @@
       </div>
       <button class="primary wide" type="submit">登录并继续</button>
       <button id="edge-login" class="quiet" type="button">登录遇到滑块？点这里用网页辅助登录</button>
-      <p class="note">学校系统同一时间仅支持单设备在线：如果你在手机或网页端登录了，这里提示需要重新登录是正常现象。保存学号密码后，助手每次查座、抢座或退座前都会自动重新登录（本地系统级加密保存，不会发给第三方）。</p>
+      <p class="note">校园系统同一时间仅支持单设备在线：如果你在手机或网页端登录了，这里提示需要重新登录是正常现象。保存学号密码后，助手每次查座、预约或退座前都会自动重新登录（本地系统级加密保存，不会发给第三方）。</p>
       <button id="login-cancel" class="quiet" type="button" hidden>返回主页</button>
     </form>
 
@@ -424,8 +433,8 @@
       <fieldset class="compact" aria-describedby="corridor-note">
         <legend>首选座位都被占了怎么办？</legend>
         <p id="corridor-note" class="note error" hidden>二楼、三楼走廊座位不支持自动选择附近座位或任意空位，只能选择明确的目标座位。</p>
-        <label class="option"><input type="radio" name="strategy" value="exact">只抢我选的这几个座</label>
-        <label class="option"><input type="radio" name="strategy" value="nearby" checked>首选座没了，就抢旁边最近的（推荐）</label>
+        <label class="option"><input type="radio" name="strategy" value="exact">只预约我选的这几个座</label>
+        <label class="option"><input type="radio" name="strategy" value="nearby" checked>首选座已被占用时，改约旁边最近的（推荐）</label>
         <label class="option"><input type="radio" name="strategy" value="any">只要这个阅览室有空位就行</label>
       </fieldset>
       <div class="row wizard-nav">
@@ -435,10 +444,10 @@
     </section>
 
     <form id="timing-step" class="note-card stack" hidden>
-      <h2>开启每天自动抢座</h2>
-      <label class="field">每天几点开始抢座？<input id="open-at" type="time" value="07:00" min="07:00" required></label>
-      <p id="open-time-note" class="note">为防止恶意抢座，最早预约时间已锁定为早上 07:00（不能设置早于 07:00）。</p>
-      <label class="check"><input type="checkbox" id="enable-on-finish" checked>每天到点自动帮我抢座</label>
+      <h2>开启每天定时预约</h2>
+      <label class="field">每天几点开始自动预约？<input id="open-at" type="time" value="07:00" min="07:00" required></label>
+      <p id="open-time-note" class="note">为规范预约秩序，最早预约时间已设为早上 07:00（不能设置早于 07:00）。</p>
+      <label class="check"><input type="checkbox" id="enable-on-finish" checked>每天到点自动帮我预约</label>
       <label class="check"><input type="checkbox" id="checkout-enabled">晚上自动帮我退座</label>
       <label id="checkout-label" class="field" hidden>晚上几点退座？<input id="checkout-at" type="time" value="22:30"></label>
       <div class="row wizard-nav">
@@ -463,34 +472,29 @@
       </div>
       <footer class="note">每次操作前均会自动重新登录，在别处登录提示重登属正常现象。</footer>
     </section>
-    <section id="instant-booking" class="note-card stack" tabindex="0" aria-label="帮我抢个座">
+    <section id="instant-booking" class="note-card stack" tabindex="0" aria-label="立即预约座位">
       <div class="line-art" aria-hidden="true"><canvas data-figure="h-book"></canvas></div>
-      <h2>帮我抢个座</h2>
+      <h2>立即预约座位</h2>
       <div class="compact">
-        <div class="date" id="book-date" role="group" aria-label="选择抢座日期">
+        <div class="date" id="book-date" role="group" aria-label="选择预约日期">
           <button type="button" data-day="today">今天</button>
           <button type="button" data-day="tomorrow">明天</button>
         </div>
-        <button id="book" class="primary wide" type="button">马上帮我抢座</button>
+        <button id="book" class="primary wide" type="button">马上帮我预约</button>
         <p id="progress" class="status-line muted" role="status"></p>
       </div>
     </section>
-    <section id="daily-schedule" class="note-card stack" tabindex="0" aria-label="每天自动抢座">
+    <section id="daily-schedule" class="note-card stack" tabindex="0" aria-label="每天定时预约">
       <div class="line-art" aria-hidden="true"><canvas data-figure="h-schedule"></canvas></div>
-      <h2><label for="schedule">每天自动抢座</label></h2>
+      <h2><label for="schedule">每天定时预约</label></h2>
       <div class="compact">
         <input id="schedule" type="checkbox" role="switch" aria-describedby="schedule-summary schedule-limit">
         <p id="schedule-summary" class="muted"></p>
-        <p id="schedule-limit" class="note">最早预约时间锁定 07:00（防恶意抢座）。</p>
+        <p id="schedule-limit" class="note">最早预约时间锁定 07:00（规范预约秩序）。</p>
       </div>
     </section>
   </section>
-  <footer class="footer note">
-    <div class="row">
-      <p id="tray-note" hidden>点右上角关闭窗口后，助手会缩小到电脑右下角托盘继续待命，不会影响定时抢座。</p>
-      <button id="source-open" class="quiet" type="button">查看图形原稿</button>
-    </div>
-  </footer>
+  <footer id="tray-note" class="footer note" hidden>点右上角关闭窗口后，助手会缩小到电脑右下角托盘继续待命，不会影响定时预约。</footer>
 </main>
 
 <dialog id="settings" aria-labelledby="settings-title">
@@ -500,40 +504,51 @@
       <button id="settings-close" class="quiet" type="button">关闭</button>
     </div>
     <p id="settings-note" role="status" hidden></p>
-    <section id="account-section" class="compact" aria-label="当前账号">
+    <section id="account-section" class="compact settings-group" aria-labelledby="account-title">
+      <h3 id="account-title">我的账号</h3>
       <p id="account-status" class="note"></p>
-      <p class="note">提示：在手机或网页端同时登录后提示需重登属正常现象；使用学号登录时，助手每次操作前都会自动重新登录。</p>
+      <p class="note">在手机或网页端登录后可能需要重新登录，使用学号登录时助手会在操作前自动登录。</p>
       <div class="row">
         <button id="relogin" class="quiet" type="button">重新登录 / 更换账号</button>
         <button id="logout" class="danger" type="button" disabled>退出登录</button>
       </div>
     </section>
-    <button id="practice" type="button">试运行演练一下（只走一遍流程，不会真的约座）</button>
-    <button id="edit-target" type="button">修改目标阅览室和座位</button>
-    <button id="restart" type="button">重新运行新手向导</button>
-    <details>
-      <summary>多组备选与禁选座位</summary>
-      <div class="stack">
-        <label class="check"><input type="checkbox" id="tiered">按顺序抢多组备选座位</label>
-        <label class="field">每行一组座位号，用空格隔开<textarea id="tiers" maxlength="1200" placeholder="例如第一行填 011 012"></textarea></label>
-        <label class="field">不想坐的座位号<input id="banned" maxlength="600" placeholder="例如 015 016"></label>
-        <button id="save-advanced" type="button">保存备选和禁选座位</button>
-      </div>
-    </details>
-    <details>
-      <summary>一键导入旧版助手设置</summary>
-      <div class="stack">
-        <label class="field">旧版助手的文件夹（可留空）<input id="legacy-path" maxlength="1024"></label>
-        <button id="import" type="button">导入旧版设置</button>
-      </div>
-    </details>
-    <div id="system-settings" class="compact">
+    <section id="target-section" class="compact settings-group" aria-labelledby="target-title">
+      <h3 id="target-title">座位与时间</h3>
+      <p id="target-summary" class="note"></p>
+      <button id="edit-target" type="button">修改座位和时间</button>
+    </section>
+    <section id="system-settings" class="compact settings-group" aria-labelledby="system-title">
+      <h3 id="system-title">电脑启动设置</h3>
       <label class="check"><input id="autostart" type="checkbox" role="switch">开机自动启动</label>
       <button id="shortcut" type="button">在桌面创建快捷图标</button>
-    </div>
-    <details><summary>最近运行记录</summary><ol class="records" id="records"></ol></details>
-    <button id="speed" class="primary" type="button">一键速度体检</button>
-    <div id="speed-result" class="compact" role="status" hidden></div>
+    </section>
+    <details id="advanced-tools">
+      <summary>高级功能与记录（一般不用点）</summary>
+      <div class="stack">
+        <button id="practice" type="button">演练一遍（只试跑，不真约座）</button>
+        <button id="speed" class="primary" type="button">一键速度体检</button>
+        <div id="speed-result" class="compact" role="status" hidden></div>
+        <button id="restart" type="button">重新运行新手向导</button>
+        <details>
+          <summary>多组备选与禁选座位</summary>
+          <div class="stack">
+            <label class="check"><input type="checkbox" id="tiered">按顺序尝试多组备选座位</label>
+            <label class="field">每行一组座位号，用空格隔开<textarea id="tiers" maxlength="1200" placeholder="例如第一行填 011 012"></textarea></label>
+            <label class="field">不想坐的座位号<input id="banned" maxlength="600" placeholder="例如 015 016"></label>
+            <button id="save-advanced" type="button" disabled>保存备选和禁选座位</button>
+          </div>
+        </details>
+        <details>
+          <summary>导入旧版助手设置</summary>
+          <div class="stack">
+            <label class="field">旧版助手的文件夹（可留空）<input id="legacy-path" maxlength="1024"></label>
+            <button id="import" type="button">导入旧版设置</button>
+          </div>
+        </details>
+        <details><summary>最近运行记录</summary><ol class="records" id="records"></ol></details>
+      </div>
+    </details>
   </div>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
@@ -546,35 +561,6 @@
     </div>
   </form>
 </dialog>
-<dialog id="source-modal" aria-labelledby="source-title">
-  <div class="stack">
-    <div class="heading">
-      <h2 id="source-title">图形原稿</h2>
-      <button id="source-close" class="quiet" type="button" autofocus>关闭</button>
-    </div>
-    <svg class="blueprint" viewBox="0 0 900 342" role="img" aria-labelledby="blueprint-title">
-      <title id="blueprint-title">座位情况、帮我抢个座和每天自动抢座的 H 字形图纸</title>
-      <defs>
-        <pattern id="blueprint-grid" width="15" height="15" patternUnits="userSpaceOnUse">
-          <path d="M15 0H0V15" fill="none" stroke="#b4bfac" stroke-width="1"/>
-        </pattern>
-      </defs>
-      <path fill="#f0f3e8" d="M0 0H900V342H0Z"/>
-      <path fill="url(#blueprint-grid)" d="M0 0H900V342H0Z"/>
-      <path d="M300 0V342M600 0V342M0 150H900" fill="none" stroke="#788775" stroke-dasharray="5 5"/>
-      <path d="M15 36V15H36M864 15H885V36M15 267V288H36M864 288H885V267"
-        fill="none" stroke="#23352e" stroke-width="2"/>
-      <use href="#h-status"/>
-      <use href="#h-book" x="300"/>
-      <use href="#h-schedule" x="600"/>
-      <g fill="#23352e" font-size="18" text-anchor="middle">
-        <text x="150" y="321">座位情况</text>
-        <text x="450" y="321">帮我抢个座</text>
-        <text x="750" y="321">每天自动抢座</text>
-      </g>
-    </svg>
-  </div>
-</dialog>
 <dialog id="guide-modal" aria-labelledby="guide-title">
   <div class="stack">
     <div class="heading">
@@ -582,7 +568,7 @@
       <button id="guide-close" class="quiet" type="button">关闭</button>
     </div>
     <svg class="guide-diagram" viewBox="0 0 680 124" role="img" aria-labelledby="guide-diagram-title">
-      <title id="guide-diagram-title">1 登录河大账号，2 挑选阅览室与座位，3 定时间并进入主页抢座</title>
+      <title id="guide-diagram-title">1 登录校园账号，2 挑选阅览室与座位，3 定时间并进入主页预约</title>
       <g stroke="#23352e" stroke-width="2">
         <rect x="1" y="1" width="204" height="122" rx="4" fill="#d5e6cb"/>
         <rect x="238" y="1" width="204" height="122" rx="4" fill="#fffdf4"/>
@@ -597,9 +583,9 @@
           <text x="577" y="30">3</text>
         </g>
         <g font-size="25">
-          <text x="103" y="80">登录河大账号</text>
+          <text x="103" y="80">登录校园账号</text>
           <text x="340" y="67">挑选阅览室<tspan x="340" y="99">与座位</tspan></text>
-          <text x="577" y="67">定时间<tspan x="577" y="99">进入主页抢座</tspan></text>
+          <text x="577" y="67">定时间<tspan x="577" y="99">进入主页预约</tspan></text>
         </g>
       </g>
     </svg>
@@ -610,19 +596,19 @@
       </section>
       <section class="guide-item">
         <h3>异地登录与自动重登</h3>
-        <p>学校系统同一时间只支持一台设备在线。在手机或网页端登录后，助手提示需要重新登录是正常现象。用学号和密码登录并保存后，每次查座、抢座或退座前，助手都会自动重新登录。</p>
+        <p>校园系统同一时间只支持一台设备在线。在手机或网页端登录后，助手提示需要重新登录是正常现象。用学号和密码登录并保存后，每次查座、预约或退座前，助手都会自动重新登录。</p>
       </section>
       <section class="guide-item">
         <h3>最早预约时间锁定 07:00</h3>
-        <p>为防止恶意抢座，每日自动抢座默认从早上 07:00 开始。可以设得更晚，最早仍是 07:00。</p>
+        <p>为规范预约秩序，每日定时预约默认从早上 07:00 开始。可以设得更晚，最早仍是 07:00。</p>
       </section>
       <section class="guide-item">
         <h3>二楼、三楼走廊选座规则</h3>
-        <p>二楼、三楼走廊只支持「只抢我选的这几个座」。请在座位图上点选至少一个目标座位。附近座位和任意空位两种自动选座方式在走廊不可用。</p>
+        <p>二楼、三楼走廊只支持「只预约我选的这几个座」。请在座位图上点选至少一个目标座位。附近座位和任意空位两种自动选座方式在走廊不可用。</p>
       </section>
       <section class="guide-item">
         <h3>主页日常操作</h3>
-        <p>点「马上帮我抢座」可立即尝试抢座。约到座后，可按需要点「暂离一下」「回到座位」或「退座离开」。在右上角「更多设置」可以改选目标座位，点「试运行演练一下」练手，或点「一键速度体检」测速。右上角的「使用教程」可随时打开这份说明。</p>
+        <p>点「马上帮我预约」可立即尝试预约。约到座后，可按需要点「暂离一下」「回到座位」或「退座离开」。在右上角「更多设置」可以改选目标座位，点「演练一遍」练手，或点「一键速度体检」测速。右上角的「使用教程」可随时打开这份说明。</p>
       </section>
       <section class="guide-item">
         <h3>关闭窗口与彻底退出</h3>
@@ -642,7 +628,7 @@ const make = (tag, content, className) => {
   return element;
 };
 const settings = byId('settings'), confirmBox = byId('confirm'), home = byId('home');
-const sourceModal = byId('source-modal'), openAt = byId('open-at');
+const openAt = byId('open-at');
 const guideModal = byId('guide-modal');
 const guideSeenKey = 'henu_seat_guide_seen_v1';
 const strategyOptions = [...byId('choose-step').querySelectorAll('input[name="strategy"]')];
@@ -664,7 +650,7 @@ function hasSeenGuide() {
   return false;
 }
 function openGuide() {
-  if (!guideModal.open && !settings.open && !confirmBox.open && !sourceModal.open) {
+  if (!guideModal.open && !settings.open && !confirmBox.open) {
     guideModal.showModal();
     guideChecked = true;
     guideModal.scrollTop = 0;
@@ -784,8 +770,8 @@ function tick() {
   const at = bookingTime(state.config.openAt);
   const next = state.nextBookingAt && timeText(state.nextBookingAt) === at && duration(state.nextBookingAt);
   byId('schedule-summary').textContent = state.scheduleEnabled
-    ? '每天 ' + at + ' 自动抢座' + (next ? '，距离下次还有 ' + next : '')
-    : '已暂停。开启后每天 ' + at + ' 帮你抢座。';
+    ? '每天 ' + at + ' 定时预约' + (next ? '，距离下次还有 ' + next : '')
+    : '已暂停。开启后每天 ' + at + ' 自动预约。';
 }
 function renderState() {
   byId('loading').hidden = true;
@@ -797,6 +783,26 @@ function renderState() {
   byId('autostart').checked = state.autoStart;
   byId('edit-target').disabled = !state.signedIn;
   byId('practice').disabled = state.needsOnboarding;
+  {
+    const config = state.config;
+    const hasRoom = Boolean(config?.areaId || config?.areaName);
+    byId('save-advanced').disabled = !hasRoom;
+
+    let summary = '尚未设置目标座位。';
+    if (hasRoom) {
+      const preference = config.seatPreference;
+      let seatLabel = '按偏好选座';
+      if (preference.mode === 'tiered') {
+        seatLabel = preference.tiers[0]?.join('、') || '多组备选';
+      } else if (preference.mode === 'any') {
+        seatLabel = '任意空位';
+      } else if (preference.seatNumbers.length) {
+        seatLabel = preference.seatNumbers.join('、') + ' 号座';
+      }
+      summary = `当前目标：${config.areaName || '已选阅览室'} · ${seatLabel} · 每天 ${bookingTime(config.openAt)}`;
+    }
+    byId('target-summary').textContent = summary;
+  }
   byId('account-status').textContent = state.account
     ? ('当前账号：' + (state.account.webOnly ? '网页登录 ' : '学号 ') + state.account.username)
     : '当前尚未登录账号。';
@@ -950,7 +956,14 @@ async function loadAreas() {
       byId('campuses').append(button);
     }
     drawRooms();
-  } catch (error) { if (ticket === mapRequest) byId('area-message').textContent = error.message; }
+  } catch (error) {
+    if (ticket === mapRequest) {
+      const message = error.message;
+      byId('area-message').textContent = draft.dateChoice === 'tomorrow' && message?.includes('明天')
+        ? message + '（可先点上方「今天」查看和选座）'
+        : message;
+    }
+  }
 }
 function drawRooms() {
   const listing = byId('rooms'), rooms = roomList.filter(room => !campus || room.campusName === campus);
@@ -1084,11 +1097,11 @@ click('settings-open', () => {
   byId('tiers').value = preference.tiers.map(tier => tier.join(' ')).join('\n');
   byId('banned').value = preference.bannedSeatNos.join(' ');
   byId('settings-note').hidden = true;
+  byId('advanced-tools').open = false;
+  byId('speed-result').hidden = true;
   settings.showModal();
 });
 click('settings-close', () => settings.close());
-click('source-open', () => sourceModal.showModal());
-click('source-close', () => sourceModal.close());
 click('guide-open', openGuide);
 click('guide-close', () => guideModal.close());
 click('guide-ok', () => guideModal.close());
@@ -1097,7 +1110,7 @@ click('relogin', () => { settings.close(); startFlow('login', 1); });
 click('logout', async event => {
   if (working || !state?.signedIn) return;
   const control = event.currentTarget;
-  if (!await ask('确定要退出当前账号吗？', '退出后会自动关闭每日自动抢座，需要重新登录才能预约。', '确认退出')) return;
+  if (!await ask('确定要退出当前账号吗？', '退出后会自动关闭每日定时预约，需要重新登录才能预约。', '确认退出')) return;
   await act(control, async () => {
     const reply = check(await request('auth/logout', {}));
     await finishFlow(reply.message);
@@ -1231,7 +1244,7 @@ function initLineField() {
   const spring = 145, damping = 19;
   const detectionSize = 7, detectionDensity = 144, detectionContrast = 24;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const dialogs = [settings, confirmBox, sourceModal, guideModal];
+  const dialogs = [settings, confirmBox, guideModal];
   let sampleCount = 0, frameCount = 0, frame = null, previousTime = 0;
   let resolution;
 
