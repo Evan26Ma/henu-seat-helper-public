@@ -49,12 +49,12 @@ internal sealed class SchoolMock : IAsyncDisposable
                 break;
             case "/v4/space/index":
                 result = new { code = 0, data = new { date = new[] { Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), DayText },
-                    premises = new[] { new { id = 1, name = "金明" } } } };
+                    premises = new[] { new { id = 1, name = "主馆" } } } };
                 break;
             case "/v4/space/pick":
                 Check.True(payload.TryGetProperty("premisesIds", out _));
                 result = new { code = 0, data = new { area = new[] { new { id = "A", name = "阅览室",
-                    nameMerge = "金明 / 一楼 / 阅览室", premisesName = "金明", storeyName = "一楼", total_num = 4, free_num = 1 } } } };
+                    nameMerge = "主馆 / 一楼 / 阅览室", premisesName = "主馆", storeyName = "一楼", total_num = 4, free_num = 1 } } } };
                 break;
             case "/v4/Space/map":
                 Check.Equal("A", payload.GetProperty("id").GetString());

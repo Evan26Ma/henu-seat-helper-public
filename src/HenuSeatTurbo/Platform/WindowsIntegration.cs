@@ -10,7 +10,7 @@ namespace HenuSeatTurbo.Platform;
 public static class WindowsIntegration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string AppName = "河大座位助手";
+    private const string AppName = "座位预约助手";
     private const string RegistryValue = "HenuSeatTurbo";
 
     public static bool HasDesktop => OperatingSystem.IsWindows() && Environment.UserInteractive
@@ -330,7 +330,7 @@ public static class WindowsIntegration
         private NotifyIconData IconData(nint window) => new()
         {
             Size = (uint)Marshal.SizeOf<NotifyIconData>(), Window = window, Id = 1, Callback = TrayMessage,
-            Icon = _icon, Tip = AppName + (_app.ScheduleEnabled ? " · 自动抢座已开启" : " · 自动抢座已暂停"),
+            Icon = _icon, Tip = AppName + (_app.ScheduleEnabled ? " · 定时预约已开启" : " · 定时预约已暂停"),
             Info = "", InfoTitle = ""
         };
 
@@ -384,10 +384,10 @@ public static class WindowsIntegration
             try
             {
                 var action = _app.TrayAction;
-                AppendMenuW(menu, 0, 1, "打开河大座位助手");
+                AppendMenuW(menu, 0, 1, "打开座位预约助手");
                 AppendMenuW(menu, 0, 2, "查看当前座位");
                 AppendMenuW(menu, action is null ? 0x1u : 0u, 3, action == "back" ? "回到座位" : "一键暂离");
-                AppendMenuW(menu, 0, 4, _app.ScheduleEnabled ? "暂停自动抢座" : "开启每天自动抢座");
+                AppendMenuW(menu, 0, 4, _app.ScheduleEnabled ? "暂停定时预约" : "开启每天定时预约");
                 AppendMenuW(menu, 0x800, 0, null);
                 AppendMenuW(menu, 0, 5, "彻底退出");
                 if (!GetCursorPos(out var point)) return;

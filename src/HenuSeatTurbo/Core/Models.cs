@@ -39,7 +39,7 @@ public static class HumanizeError
         ErrorKind.InvalidResponse => "学校服务返回的数据格式有变化。",
         ErrorKind.VerificationFailed => "操作结果暂未确认，请查看预约记录。",
         ErrorKind.Cancelled => "操作已停止。",
-        ErrorKind.BookingTooEarly => "为防止恶意抢座，最早预约时间已锁定为早上 07:00，07:00 前不能预约。",
+        ErrorKind.BookingTooEarly => "为规范预约秩序，最早预约时间已设为早上 07:00，07:00 前暂不支持预约。",
         ErrorKind.CorridorExactOnly => "二楼、三楼走廊座位不支持自动选择附近座位或任意空位，只能选择明确的目标座位。",
         _ => "操作暂时无法完成。"
     };

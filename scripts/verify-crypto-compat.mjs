@@ -65,9 +65,9 @@ for (const now of v4Dates) {
   const key = date + [...date].reverse().join('');
   const cipher = createCipheriv('aes-128-cbc', Buffer.from(key), Buffer.from('ZZWBKJ_ZHIHUAWEI'));
   const expected = Buffer.concat([cipher.update(jsonPlaintext, 'utf8'), cipher.final()]).toString('base64');
-  assert.equal(runCSharp({ mode: 'v4', jsonPlaintext, now }), expected, 'V4 密文不一致');
+  assert.equal(runCSharp({ mode: 'v4', jsonPlaintext, now }), expected, 'V4 加密结果不一致');
 }
-console.log('V4：北京时间跨天前后 2 组密文逐字符一致（100%）。');
+console.log('V4：北京时间跨天前后 2 组加密结果逐字符一致（100%）。');
 
 if (!refPath) {
   console.log('CAS：跳过外部实现对照。可传入 cache-encrypt.js 的路径，或设置 HENU_REFERENCE_CRYPTO。');
@@ -88,7 +88,7 @@ if (!refPath) {
     const expected = vm.runInContext(
       'randomString = n => n === 64 ? testInput.fixedPrefix64 : testInput.fixedIv16;' +
       'encryptPassword(testInput.password, testInput.salt);', context, { timeout: 1_000 });
-    assert.equal(runCSharp({ mode: 'cas', ...part }), expected, 'CAS 密文不一致');
+    assert.equal(runCSharp({ mode: 'cas', ...part }), expected, 'CAS 加密结果不一致');
   }
-  console.log('CAS：对照原版 cache-encrypt.js，2 组密文逐字符一致（100%）。');
+  console.log('CAS：对照原版 cache-encrypt.js，2 组加密结果逐字符一致（100%）。');
 }

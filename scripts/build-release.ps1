@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 [CmdletBinding()]
 param()
 
@@ -13,7 +13,7 @@ $publishDirectory = Join-Path $buildTmp 'henu-publish-out'
 $artifactsDirectory = Join-Path $buildTmp 'henu-publish-artifacts'
 $tempDirectory = Join-Path $buildTmp 'temp'
 $distDirectory = Join-Path $repo 'dist'
-$exeName = '河大座位助手.exe'
+$exeName = '座位预约助手.exe'
 
 $directoryVariables = [ordered]@{
     DOTNET_CLI_HOME = Join-Path $buildTmp 'dotnet-home'

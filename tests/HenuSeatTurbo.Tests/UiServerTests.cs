@@ -25,8 +25,8 @@ internal static class UiServerTests
             Check.True(markup.Contains("content=\"only light\"", StringComparison.Ordinal));
             foreach (var term in new[]
             {
-                "河大座位助手", "登录河大账号", "挑选你想坐的位置", "开启每天自动抢座", "完成设置，进入主页",
-                "马上帮我抢座", "暂离一下", "退座离开", "更多设置", "体验演示模式", "一键速度体检", "使用教程"
+                "座位预约助手", "登录校园账号", "挑选你想坐的位置", "开启每天定时预约", "完成设置，进入主页",
+                "马上帮我预约", "暂离一下", "退座离开", "更多设置", "体验演示模式", "一键速度体检", "使用教程"
             }) Check.True(markup.Contains(term, StringComparison.Ordinal), $"缺少界面文案 {term}");
             Check.True(markup.Contains("id=\"guide-open\"", StringComparison.Ordinal));
             Check.True(markup.Contains("id=\"guide-modal\"", StringComparison.Ordinal));
@@ -35,10 +35,10 @@ internal static class UiServerTests
             const string jargon = @"\b(?:Playwright|DOM|SPA|Token|Cookie|DPAPI|AES|HTTP|API|JSON|URL|spaceId|dryRun|headless|storageState|sessionStorage|Localhost)\b";
             var visible = Regex.Replace(markup, """(?is)<style>.*?</style>|<[^>]+>""", " ");
             Check.True(!Regex.IsMatch(visible, jargon, RegexOptions.IgnoreCase));
-            foreach (var term in new[] { "添加账号", "切换到这个账号", "多账号" })
+            foreach (var term in new[] { "添加账号", "切换到这个账号", "多账号", "抢座", "恶意", "河大", "金明", "明伦" })
                 Check.True(!markup.Contains(term, StringComparison.Ordinal), $"界面仍包含文案 {term}");
             Check.True(!markup.Contains("id=\"motion-toggle\"", StringComparison.Ordinal));
-            foreach (var term in new[] { "07:00", "恶意抢座", "二楼", "走廊", "自动重新登录" })
+            foreach (var term in new[] { "07:00", "规范预约秩序", "二楼", "走廊", "自动重新登录" })
                 Check.True(markup.Contains(term, StringComparison.Ordinal), $"缺少界面文案 {term}");
 
             var health = await Get(client, "/api/health");

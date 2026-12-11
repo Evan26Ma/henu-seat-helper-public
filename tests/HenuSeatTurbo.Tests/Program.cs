@@ -53,7 +53,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("开放日期与两种预约时段", CoreTests.Timing),
     ("预约成功并逐字段核验", ApiTests.BookAndVerify),
     ("已有预约与并发不重复提交", ApiTests.ExistingAndConcurrent),
-    ("抢座失败仍查询核验", ApiTests.Taken),
+    ("预约未成功仍查询核验", ApiTests.Taken),
     ("提交超时仍核验且总共只提交一次", ApiTests.Timeout),
     ("日期、区域、座位和时段不匹配", ApiTests.Mismatched),
     ("暂离、回座、签离、取消与暂离截止", ApiTests.Actions),
@@ -68,7 +68,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("定时提交与配置版本、取消、停止", SchedulerTests.RunAndCancel),
     ("每日签离与试运行零写入", SchedulerTests.Checkout),
     ("本机速度基准指标", BenchmarkTests.LocalMetrics),
-    ("演示服务回退端口、向导、抢座、暂离和实时更新", UiServerTests.DemoWorkflow),
+    ("演示服务回退端口、向导、预约、暂离和实时更新", UiServerTests.DemoWorkflow),
     ("本地来源校验、验证码和单账号管理", UiServerTests.OriginsAndAccount)
 };
 
@@ -143,7 +143,7 @@ internal static class CoreTests
 
     public static Task Dpapi()
     {
-        const string secret = "河大Secure🔐";
+        const string secret = "SeatHelperSecure🔐";
         Check.Equal(secret, SecureStore.UnprotectHex(SecureStore.ProtectHex(secret)));
         var stopwatch = Stopwatch.StartNew();
         for (var i = 0; i < 100; i++)

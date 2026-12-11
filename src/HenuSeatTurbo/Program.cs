@@ -188,7 +188,7 @@ static async Task<int> SmokeCheckAsync(AppArguments options, Stopwatch startup)
         var health = await http.GetFromJsonAsync<JsonElement>("/api/health");
         var state = await http.GetFromJsonAsync<JsonElement>("/api/state");
         var speed = await http.GetFromJsonAsync<JsonElement>("/api/speed-check");
-        if (!page.Contains("河大座位助手", StringComparison.Ordinal) || health.GetProperty("mode").GetString() != "demo"
+        if (!page.Contains("座位预约助手", StringComparison.Ordinal) || health.GetProperty("mode").GetString() != "demo"
             || !state.GetProperty("needsOnboarding").GetBoolean() || !speed.GetProperty("local").GetProperty("ok").GetBoolean())
             throw new HenuException(ErrorKind.VerificationFailed);
         Console.WriteLine($"本机自检通过。端口 {server.Port}，启动 {server.StartupMs:F1} 毫秒。");

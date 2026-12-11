@@ -25,7 +25,7 @@ public static class BenchmarkRunner
     public static async Task RunAsync(string dataDirectory, CancellationToken token)
     {
         var local = await MeasureLocalMetricsAsync(dataDirectory, token);
-        Console.WriteLine("河大座位助手 · 本机速度基准");
+        Console.WriteLine("座位预约助手 · 本机速度基准");
         Console.WriteLine("全部使用合成样本与回环地址，无需学校账号。");
         Console.WriteLine();
         Console.WriteLine($"进程内 Win32 DPAPI（100 次）  中位数 {local.DpapiMedianMicroseconds:F2} µs");
